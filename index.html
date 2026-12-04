@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Connected Learning Platform – Bản demo</title>
+  <title>Hệ thống dạy thêm chất lượng Trung Nam – Active Learning</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -11,7 +11,7 @@
        BANNER CỐ ĐỊNH TRÊN CÙNG (luôn hiển thị ở mọi màn hình)
        ========================================================= -->
   <div class="demo-banner" role="banner">
-    <span>Bản demo – dữ liệu mẫu</span>
+    <span>Hệ thống dạy thêm chất lượng Trung Nam • Active Learning • Lưu tự động trên trình duyệt</span>
   </div>
 
   <!-- =========================================================
@@ -20,20 +20,23 @@
   <header class="app-header">
     <div class="app-header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">CL</div>
+        <div class="brand-mark" aria-hidden="true">TN</div>
         <div class="brand-text">
-          <h1 class="brand-title">Connected Learning Platform</h1>
-          <p class="brand-subtitle" id="center-name-label">Trung tâm Bồi dưỡng Văn hóa Tri Thức Việt</p>
+          <h1 class="brand-title" id="brand-title-label">Hệ thống dạy thêm chất lượng Trung Nam</h1>
+          <p class="brand-subtitle" id="center-name-label">Nền tảng Active Learning • Khối Lớp 6 • GV: Đặng Minh Phát</p>
         </div>
       </div>
 
-      <!-- Bộ chọn vai trò: bấm để chuyển ngay giao diện, không cần đăng nhập -->
-      <nav class="role-switcher" aria-label="Chọn vai trò xem demo">
-        <button type="button" class="role-btn active" data-role="admin">Quản lý chi nhánh</button>
-        <button type="button" class="role-btn" data-role="teacher">Giáo viên</button>
-        <button type="button" class="role-btn" data-role="student">Học sinh</button>
-        <button type="button" class="role-btn" data-role="parent">Phụ huynh</button>
-      </nav>
+      <div class="header-controls">
+        <!-- Bộ chọn vai trò: bấm để chuyển ngay giao diện -->
+        <nav class="role-switcher" aria-label="Chọn vai trò sử dụng">
+          <button type="button" class="role-btn active" data-role="admin">Quản lý chi nhánh</button>
+          <button type="button" class="role-btn" data-role="teacher">Giáo viên</button>
+          <button type="button" class="role-btn" data-role="student">Học sinh</button>
+          <button type="button" class="role-btn" data-role="parent">Phụ huynh</button>
+        </nav>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-open-backup" title="Sao lưu, khôi phục dữ liệu hoặc đặt lại dữ liệu mẫu">Sao lưu / Dữ liệu</button>
+      </div>
     </div>
   </header>
 
@@ -74,6 +77,7 @@
        NẠP SCRIPT THEO THỨ TỰ (dùng script thường để bấm đúp index.html chạy ngay)
        ========================================================= -->
   <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/views/admin.js"></script>
   <script src="js/views/teacher.js"></script>
   <script src="js/views/student.js"></script>

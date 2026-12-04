@@ -293,6 +293,7 @@ window.CLP_VIEWS.parent = {
           repliedAt: ""
         });
 
+        CLP.save();
         CLP.showToast("Đã gửi phản hồi đến quản lý chi nhánh.");
         CLP.renderCurrent();
       });

@@ -711,9 +711,9 @@ window.CLP_VIEWS.admin = {
             "<div class='form-group hidden' id='wrap-acc-subject' style='margin-bottom:12px;'>" +
               "<label class='form-label'>Môn giảng dạy (nếu là giáo viên)</label>" +
               "<select class='form-control' id='new-acc-subject'>" +
-                "<option value='Toán'>Toán</option>" +
-                "<option value='Văn'>Văn</option>" +
-                "<option value='Tiếng Anh'>Tiếng Anh</option>" +
+                (CLP.data.subjects || ["Toán", "Văn", "Tiếng Anh"]).map(function (sj) {
+                  return "<option value='" + CLP.esc(sj) + "'>" + CLP.esc(sj) + "</option>";
+                }).join("") +
               "</select>" +
             "</div>" +
             "<div class='form-actions'>" +
@@ -740,7 +740,7 @@ window.CLP_VIEWS.admin = {
 
           if (role === "teacher") {
             CLP.data.teachers.push({
-              id: "GV" + String(CLP.data.teachers.length + 1).padStart(2, "0"),
+              id: CLP.nextId("GV", CLP.data.teachers),
               branchId: branch.id,
               name: name,
               subject: document.getElementById("new-acc-subject").value,
@@ -750,7 +750,7 @@ window.CLP_VIEWS.admin = {
             });
           } else if (role === "student") {
             CLP.data.students.push({
-              id: "HS" + String(CLP.data.students.length + 1).padStart(2, "0"),
+              id: CLP.nextId("HS", CLP.data.students),
               name: name,
               classId: document.getElementById("new-acc-class").value,
               school: "THCS Mẫu Mới",
@@ -760,7 +760,7 @@ window.CLP_VIEWS.admin = {
             });
           } else {
             CLP.data.parents.push({
-              id: "PH" + String(CLP.data.parents.length + 1).padStart(2, "0"),
+              id: CLP.nextId("PH", CLP.data.parents),
               branchId: branch.id,
               name: name,
               phone: phone,
@@ -768,6 +768,7 @@ window.CLP_VIEWS.admin = {
             });
           }
 
+          CLP.save();
           CLP.closeModal();
           CLP.showToast("Đã thêm tài khoản vào " + branch.name + ".");
           CLP.renderAll();
@@ -816,6 +817,7 @@ window.CLP_VIEWS.admin = {
           if (parent && parent.studentIds.indexOf(sid) === -1) {
             parent.studentIds.push(sid);
           }
+          CLP.save();
           CLP.closeModal();
           CLP.showToast("Đã liên kết phụ huynh và học sinh.");
           CLP.renderCurrent();
@@ -838,6 +840,7 @@ window.CLP_VIEWS.admin = {
         var val = parseInt(rateInput.value, 10);
         if (!isNaN(val) && val > 0) {
           CLP.data.center.hourlyRate = val;
+          CLP.save();
           CLP.showToast("Đã cập nhật mức lương " + CLP.formatCurrency(val) + "/giờ.");
           CLP.renderCurrent();
         }
@@ -879,6 +882,7 @@ window.CLP_VIEWS.admin = {
           fb.reply = text;
           fb.status = "Đã trả lời";
           fb.repliedAt = CLP.getTodayDateStr();
+          CLP.save();
           CLP.closeModal();
           CLP.showToast("Đã gửi câu trả lời cho phụ huynh.");
           CLP.renderCurrent();
@@ -944,6 +948,7 @@ window.CLP_VIEWS.admin = {
         }
 
         CLP.data.announcements.unshift(entry);
+        CLP.save();
         CLP.renderCurrent();
       });
     }

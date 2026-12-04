@@ -1,12 +1,38 @@
 /* ============================================================================
-   ĐIỀU KHIỂN CHÍNH CỦA ỨNG DỤNG DEMO - CONNECTED LEARNING PLATFORM
+   ĐIỀU KHIỂN CHÍNH CỦA ỨNG DỤNG - CONNECTED LEARNING PLATFORM
    - Quản lý đổi vai trò (Quản lý chi nhánh / Giáo viên / Học sinh / Phụ huynh)
-   - Hỗ trợ mô hình nhiều chi nhánh, theo dõi thời gian thật, tính lương & lịch
-   - Cung cấp hàm dùng chung (modal, toast, định dạng ngày & tiền tệ)
+   - Lưu trữ bền vững qua localStorage + IndexedDB (js/storage.js)
+   - Cung cấp hàm dùng chung (modal, toast, tải xuống tệp, định dạng ngày & tiền tệ)
    ============================================================================ */
 
 (function () {
-  var sessionData = JSON.parse(JSON.stringify(window.DEMO_DATA));
+  var defaultData = JSON.parse(JSON.stringify(window.DEMO_DATA));
+
+  function hydrateData(saved) {
+    if (!saved || typeof saved !== "object") return defaultData;
+    var merged = Object.assign({}, defaultData, saved);
+    merged.center = Object.assign({}, defaultData.center, saved.center || {});
+    merged.demoUsers = Object.assign({}, defaultData.demoUsers, saved.demoUsers || {});
+    merged.attendance = Object.assign({}, defaultData.attendance, saved.attendance || {});
+    if (!Array.isArray(merged.subjects) || !merged.subjects.length) {
+      merged.subjects = defaultData.subjects.slice();
+    }
+    if (!Array.isArray(merged.studentAttendance)) {
+      merged.studentAttendance = defaultData.studentAttendance.slice();
+    }
+    if (!merged.studentLessonProgress || typeof merged.studentLessonProgress !== "object") {
+      merged.studentLessonProgress = {};
+    }
+    if (!merged.studentLessonNotes || typeof merged.studentLessonNotes !== "object") {
+      merged.studentLessonNotes = {};
+    }
+    return merged;
+  }
+
+  var storage = window.CLP_STORAGE || null;
+  var savedData = storage ? storage.loadData() : null;
+  var savedUi = storage ? storage.loadUiState() : null;
+  var sessionData = hydrateData(savedData);
 
   var WEEKDAY_LABELS = [
     "Chủ nhật",
@@ -52,13 +78,14 @@
         { id: "materials", label: "Học liệu", shortLabel: "Học liệu", icon: "book" },
         { id: "assignments", label: "Bài tập", shortLabel: "Bài tập", icon: "check" },
         { id: "results", label: "Kết quả & nhận xét", shortLabel: "Kết quả", icon: "edit" },
+        { id: "my-classes", label: "Lớp dạy & Học sinh", shortLabel: "Lớp dạy", icon: "users" },
         { id: "my-attendance", label: "Chấm công của tôi", shortLabel: "Chấm công", icon: "clock" }
       ]
     },
     student: {
       roleTitle: "Học sinh",
       items: [
-        { id: "lessons", label: "Bài học đã học", shortLabel: "Bài học", icon: "book" },
+        { id: "lessons", label: "Bài học & Review", shortLabel: "Bài học", icon: "book" },
         { id: "homework", label: "Bài tập được giao", shortLabel: "Bài tập", icon: "check" },
         { id: "practice", label: "Luyện tập thêm", shortLabel: "Luyện tập", icon: "edit" },
         { id: "progress", label: "Tiến độ", shortLabel: "Tiến độ", icon: "chart" }
@@ -80,23 +107,60 @@
     return n < 10 ? "0" + n : String(n);
   }
 
+  var initialRole = (savedUi && MENU_CONFIG[savedUi.role]) ? savedUi.role : "teacher";
+  var initialScreen = MENU_CONFIG[initialRole].items[0].id;
+  if (savedUi && savedUi.screen && MENU_CONFIG[initialRole].items.some(function (it) { return it.id === savedUi.screen; })) {
+    initialScreen = savedUi.screen;
+  }
+
   var CLP = {
     data: sessionData,
     state: {
-      role: "admin",
-      screen: "overview",
-      adminBranchId: sessionData.demoUsers.branchId || sessionData.branches[0].id,
+      role: initialRole,
+      screen: initialScreen,
+      teacherId: (savedUi && savedUi.teacherId) || sessionData.demoUsers.teacherId || sessionData.teachers[0].id,
+      studentId: (savedUi && savedUi.studentId) || sessionData.demoUsers.studentId || sessionData.students[0].id,
+      adminBranchId: (savedUi && savedUi.adminBranchId) || sessionData.demoUsers.branchId || sessionData.branches[0].id,
       adminSelectedClassId: null,
       adminAccountFilter: "all",
       adminAttendanceMonth: sessionData.attendance.months[0].key,
-      teacherMaterialFilter: { classId: "all", lesson: "all" },
-      teacherAssignmentFilter: { classId: "all", topic: "all", difficulty: "all", type: "all" },
-      teacherResultClassId: sessionData.classes[0].id,
+      teacherMaterialFilter: { scope: "subject", classId: "all", lesson: "all", query: "" },
+      teacherAssignmentFilter: { classId: "all", topic: "all", difficulty: "all", type: "all", query: "" },
+      teacherResultClassId: null,
       teacherResultAssignmentId: null,
-      teacherCalendarMode: "week", // "week" | "month"
-      teacherCalendarOffset: 0,    // +/- tuần hoặc tháng so với hiện tại
-      studentPracticeFilter: { topic: "all", difficulty: "all" },
+      teacherClassSelectedId: null,
+      teacherClassTab: "students",
+      teacherAttendanceDate: null,
+      teacherCalendarMode: "week",
+      teacherCalendarOffset: 0,
+      studentLessonFilter: { lesson: "all", query: "" },
+      studentActiveMaterialId: null,
+      studentHomeworkFilter: { status: "all", query: "" },
+      studentPracticeFilter: { subject: "my", topic: "all", difficulty: "all" },
       studentActiveQuiz: null
+    },
+
+    save: function () {
+      if (!storage) return;
+      storage.saveData(this.data);
+      storage.saveUiState({
+        role: this.state.role,
+        screen: this.state.screen,
+        teacherId: this.state.teacherId,
+        studentId: this.state.studentId,
+        adminBranchId: this.state.adminBranchId
+      });
+    },
+
+    nextId: function (prefix, list) {
+      var maxNum = 0;
+      (list || []).forEach(function (item) {
+        if (item && typeof item.id === "string" && item.id.indexOf(prefix) === 0) {
+          var tail = parseInt(item.id.slice(prefix.length), 10);
+          if (!isNaN(tail) && tail > maxNum) maxNum = tail;
+        }
+      });
+      return prefix + String(maxNum + 1).padStart(2, "0");
     },
 
     esc: function (str) {
@@ -113,7 +177,6 @@
       return Math.round(amount || 0).toLocaleString("vi-VN") + " đ";
     },
 
-    // Lấy ngày giờ thực tế hiện tại từ trình duyệt
     getTodayInfo: function () {
       var now = new Date();
       var dateObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -147,14 +210,27 @@
       return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
     },
 
+    isoToDisplay: function (iso) {
+      if (!iso || iso.indexOf("-") === -1) return iso || "";
+      var p = iso.split("-");
+      if (p.length !== 3) return iso;
+      return p[2] + "/" + p[1] + "/" + p[0];
+    },
+
+    displayToIso: function (disp) {
+      if (!disp || disp.indexOf("/") === -1) return "";
+      var p = disp.split("/");
+      if (p.length !== 3) return "";
+      return p[2] + "-" + pad2(parseInt(p[1], 10)) + "-" + pad2(parseInt(p[0], 10));
+    },
+
     getWeekdayLabel: function (d) {
       return WEEKDAY_LABELS[d.getDay()];
     },
 
-    // Lấy 7 ngày (Thứ 2 -> Chủ nhật) của tuần offset (0 = tuần này)
     getWeekDates: function (weekOffset) {
       var today = this.getTodayInfo().dateObj;
-      var day = today.getDay(); // 0=CN, 1=T2...
+      var day = today.getDay();
       var diffToMonday = day === 0 ? -6 : 1 - day;
       var monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffToMonday + (weekOffset || 0) * 7);
       var list = [];
@@ -164,7 +240,6 @@
       return list;
     },
 
-    // Lấy toàn bộ ngày trong tháng offset (0 = tháng này)
     getMonthDatesInfo: function (monthOffset) {
       var today = this.getTodayInfo().dateObj;
       var target = new Date(today.getFullYear(), today.getMonth() + (monthOffset || 0), 1);
@@ -183,7 +258,6 @@
       };
     },
 
-    // Tổng hợp các buổi dạy & lịch tập huấn trong 1 ngày cụ thể cho giáo viên
     getTeacherEventsForDate: function (teacherId, dateObj) {
       var d = this.data;
       var dateIso = this.dateToIso(dateObj);
@@ -191,7 +265,6 @@
       var teacher = d.teachers.find(function (t) { return t.id === teacherId; });
       var events = [];
 
-      // 1. Lịch cố định hằng tuần (nếu chưa bị điều chỉnh/hủy riêng ở ngày này)
       d.attendance.teacherWeeklyTemplates.forEach(function (tpl) {
         if (tpl.teacherId !== teacherId || tpl.weekday !== weekday) return;
         var override = d.attendance.customScheduleOverrides.find(function (ov) {
@@ -228,10 +301,9 @@
         });
       });
 
-      // 2. Các buổi dạy thêm / dời từ ngày khác sang ngày dateIso này
       d.attendance.customScheduleOverrides.forEach(function (ov) {
         if (ov.teacherId !== teacherId || ov.cancelled || ov.dateIso !== dateIso) return;
-        if (ov.sourceTemplateId && ov.originalDateIso === dateIso) return; // đã xử lý ở trên
+        if (ov.sourceTemplateId && ov.originalDateIso === dateIso) return;
         events.push({
           id: ov.id,
           kind: "teaching",
@@ -246,7 +318,6 @@
         });
       });
 
-      // 3. Lịch tập huấn do quản lý chi nhánh thông báo
       d.attendance.trainingEvents.forEach(function (tr) {
         if (teacher && tr.branchId !== teacher.branchId) return;
         if (tr.dateIso !== dateIso) return;
@@ -263,10 +334,14 @@
       return events;
     },
 
-    // Các hàm lọc dữ liệu theo Chi nhánh đang chọn ở vai trò Quản lý
     getSelectedBranch: function () {
       var bid = this.state.adminBranchId;
       return this.data.branches.find(function (b) { return b.id === bid; }) || this.data.branches[0];
+    },
+
+    getBranchName: function (branchId) {
+      var b = this.data.branches.find(function (item) { return item.id === branchId; });
+      return b ? b.name : branchId;
     },
 
     getBranchClasses: function (branchId) {
@@ -304,6 +379,7 @@
     },
 
     getClassName: function (classId) {
+      if (!classId) return "Dùng chung toàn môn";
       var c = this.data.classes.find(function (item) { return item.id === classId; });
       return c ? c.name : classId;
     },
@@ -318,14 +394,51 @@
       return p ? p.name : parentId;
     },
 
-    getDemoTeacher: function () {
-      var tid = this.data.demoUsers.teacherId;
+    getActiveTeacher: function () {
+      var tid = this.state.teacherId || this.data.demoUsers.teacherId;
       return this.data.teachers.find(function (t) { return t.id === tid; }) || this.data.teachers[0];
     },
 
-    getDemoStudent: function () {
-      var sid = this.data.demoUsers.studentId;
+    getDemoTeacher: function () {
+      return this.getActiveTeacher();
+    },
+
+    setActiveTeacher: function (teacherId) {
+      this.state.teacherId = teacherId;
+      this.state.teacherMaterialFilter = { scope: "subject", classId: "all", lesson: "all", query: "" };
+      this.state.teacherAssignmentFilter = { classId: "all", topic: "all", difficulty: "all", type: "all", query: "" };
+      this.state.teacherResultClassId = null;
+      this.state.teacherResultAssignmentId = null;
+      this.state.teacherClassSelectedId = null;
+      this.save();
+      this.renderAll();
+    },
+
+    getTeacherClasses: function (teacher) {
+      if (!teacher) return [];
+      return this.data.classes.filter(function (c) {
+        return c.teacherId === teacher.id;
+      });
+    },
+
+    getActiveStudent: function () {
+      var sid = this.state.studentId || this.data.demoUsers.studentId;
       return this.data.students.find(function (s) { return s.id === sid; }) || this.data.students[0];
+    },
+
+    getDemoStudent: function () {
+      return this.getActiveStudent();
+    },
+
+    setActiveStudent: function (studentId) {
+      this.state.studentId = studentId;
+      this.state.studentActiveQuiz = null;
+      this.state.studentActiveMaterialId = null;
+      this.state.studentLessonFilter = { lesson: "all", query: "" };
+      this.state.studentHomeworkFilter = { status: "all", query: "" };
+      this.state.studentPracticeFilter = { subject: "my", topic: "all", difficulty: "all" };
+      this.save();
+      this.renderAll();
     },
 
     getDemoParent: function () {
@@ -348,24 +461,32 @@
       var assigned = this.data.assignments.filter(function (a) {
         return a.assignedClassIds.indexOf(student.classId) !== -1;
       });
-      var subs = this.data.studentSubmissions.filter(function (s) {
-        return s.studentId === student.id && typeof s.score === "number";
-      });
-      var demoStudent = this.getDemoStudent();
-      if (student.id !== demoStudent.id && subs.length === 0) {
-        return { completion: student.completionRate, avgScore: student.avgScore.toFixed(1) };
+      var allSubs = this.data.studentSubmissions.filter(function (s) { return s.studentId === student.id; });
+      var gradedSubs = allSubs.filter(function (s) { return typeof s.score === "number"; });
+
+      if (allSubs.length === 0 && typeof student.avgScore === "number" && student.avgScore > 0) {
+        return {
+          completion: student.completionRate || 0,
+          avgScore: student.avgScore.toFixed(1),
+          gradedCount: 0,
+          pendingCount: 0
+        };
       }
 
-      var allSubs = this.data.studentSubmissions.filter(function (s) { return s.studentId === student.id; });
       var doneAssigned = assigned.filter(function (a) {
         return allSubs.some(function (s) { return s.assignmentId === a.id; });
       }).length;
 
       var completion = assigned.length ? Math.round((doneAssigned / assigned.length) * 100) : 100;
-      var totalScore = subs.reduce(function (sum, s) { return sum + s.score; }, 0);
-      var avgScore = subs.length ? (totalScore / subs.length).toFixed(1) : "0.0";
+      var totalScore = gradedSubs.reduce(function (sum, s) { return sum + s.score; }, 0);
+      var avgScore = gradedSubs.length ? (totalScore / gradedSubs.length).toFixed(1) : "0.0";
 
-      return { completion: completion, avgScore: avgScore };
+      return {
+        completion: completion,
+        avgScore: avgScore,
+        gradedCount: gradedSubs.length,
+        pendingCount: allSubs.length - gradedSubs.length
+      };
     },
 
     getDifficultyBadge: function (diff) {
@@ -374,18 +495,163 @@
       return "badge-danger";
     },
 
+    // Tải xuống tệp học liệu thật (từ IndexedDB) hoặc xuất thành file Word (.doc) nếu là nội dung văn bản
+    downloadMaterialFile: function (mat) {
+      if (!mat) return;
+      if (mat.fileId && storage) {
+        storage.getFile(mat.fileId, this.data).then(function (rec) {
+          if (rec && rec.blob) {
+            storage.triggerDownload(rec.blob, rec.name || mat.fileName || "hoc-lieu");
+            CLP.showToast("Đang tải xuống: " + (rec.name || mat.fileName));
+            return;
+          }
+          CLP._exportMaterialAsDoc(mat);
+        });
+        return;
+      }
+      this._exportMaterialAsDoc(mat);
+    },
+
+    _exportMaterialAsDoc: function (mat) {
+      if (!storage) return;
+      var html =
+        "<h1>" + this.esc(mat.title) + "</h1>" +
+        "<div class='meta'>Môn: <strong>" + this.esc(mat.subject) + "</strong> | Lớp: <strong>" + this.esc(this.getClassName(mat.classId)) + "</strong> | Chuyên đề: " + this.esc(mat.lesson) + " | Ngày: " + this.esc(mat.createdAt) + "</div>" +
+        "<div class='box' style='white-space:pre-line;'>" + this.esc(mat.content || "") + "</div>" +
+        (mat.externalUrl ? "<p><strong>Liên kết tham khảo:</strong> " + this.esc(mat.externalUrl) + "</p>" : "");
+      storage.exportWordDoc(mat.fileName || mat.title, mat.title, html);
+      this.showToast("Đã xuất học liệu ra tệp Word (.doc).");
+    },
+
+    // Tải xuống bài tập: bản gốc (attachment), đề cho học sinh (.doc), đề + đáp án (.doc), hoặc JSON
+    downloadAssignmentFile: function (ass, mode) {
+      if (!ass || !storage) return;
+      var self = this;
+
+      if (mode === "attachment" && ass.fileId) {
+        storage.getFile(ass.fileId, this.data).then(function (rec) {
+          if (rec && rec.blob) {
+            storage.triggerDownload(rec.blob, rec.name || ass.fileName || "de-bai");
+            self.showToast("Đang tải tệp đề bài: " + (rec.name || ass.fileName));
+          } else {
+            self.showToast("Không tìm thấy tệp đính kèm trong trình duyệt.");
+          }
+        });
+        return;
+      }
+
+      if (mode === "solution-attachment" && ass.solutionFileId) {
+        storage.getFile(ass.solutionFileId, this.data).then(function (rec) {
+          if (rec && rec.blob) {
+            storage.triggerDownload(rec.blob, rec.name || ass.solutionFileName || "dap-an");
+            self.showToast("Đang tải tệp hướng dẫn giải: " + (rec.name || ass.solutionFileName));
+          } else {
+            self.showToast("Không tìm thấy tệp đáp án trong trình duyệt.");
+          }
+        });
+        return;
+      }
+
+      if (mode === "json") {
+        storage.exportJson((ass.title || ass.id) + ".json", {
+          title: ass.title,
+          type: ass.type,
+          subject: ass.subject,
+          topic: ass.topic,
+          difficulty: ass.difficulty,
+          dueDate: ass.dueDate,
+          timeLimit: ass.timeLimit || 0,
+          essayPrompt: ass.essayPrompt || "",
+          hints: ass.hints || [],
+          solutionSteps: ass.solutionSteps || [],
+          essaySolution: ass.essaySolution || "",
+          questions: ass.questions || []
+        });
+        this.showToast("Đã xuất bài tập ra tệp JSON.");
+        return;
+      }
+
+      var includeAnswers = mode === "teacher-doc";
+      var letters = ["A", "B", "C", "D"];
+      var meta = "Môn: <strong>" + this.esc(ass.subject) + "</strong> | Dạng bài: " + this.esc(ass.topic) + " | Mức độ: " + this.esc(ass.difficulty) +
+        (ass.dueDate ? " | Hạn nộp: " + this.esc(ass.dueDate) : "") +
+        (ass.timeLimit ? " | Thời gian: " + ass.timeLimit + " phút" : "");
+
+      var body = "<h1>" + this.esc(ass.title) + (includeAnswers ? " (Bản giáo viên - Kèm đáp án)" : " (Phiếu bài tập học sinh)") + "</h1>" +
+        "<div class='meta'>" + meta + "</div>";
+
+      if (ass.type === "essay") {
+        body += "<div class='box'><strong>Đề bài:</strong><br/><div style='white-space:pre-line; margin-top:6px;'>" + this.esc(ass.essayPrompt || "") + "</div></div>";
+        if (includeAnswers) {
+          if (ass.hints && ass.hints.length) {
+            body += "<div class='box'><strong>Gợi ý từng phần:</strong><br/>" +
+              ass.hints.map(function (h, i) { return "<div>- Gợi ý " + (i + 1) + ": " + self.esc(h) + "</div>"; }).join("") +
+              "</div>";
+          }
+          if (ass.solutionSteps && ass.solutionSteps.length) {
+            body += "<div class='box'><strong>Lời giải từng bước (Step-by-Step):</strong><br/>" +
+              ass.solutionSteps.map(function (st) { return "<div>" + self.esc(st) + "</div>"; }).join("") +
+              "</div>";
+          }
+          body += "<div class='box'><strong>Kết luận & Hướng dẫn chấm:</strong><br/><div style='white-space:pre-line; margin-top:6px;'>" + this.esc(ass.essaySolution || "") + "</div></div>";
+        } else {
+          body += "<p><em>Họ và tên học sinh: ........................................................ Lớp: ..................</em></p><p><strong>Bài làm:</strong></p><br/><br/><br/><br/><br/><br/>";
+        }
+      } else {
+        (ass.questions || []).forEach(function (q, idx) {
+          body += "<div class='q-item'><div class='q-title'>Câu " + (idx + 1) + ": " + self.esc(q.q) + "</div>";
+          (q.options || []).forEach(function (opt, oIdx) {
+            var isRight = includeAnswers && oIdx === q.correctIndex;
+            body += "<div class='opt" + (isRight ? " ans-right" : "") + "'>" + letters[oIdx] + ". " + self.esc(opt) + (isRight ? " (Đáp án đúng)" : "") + "</div>";
+          });
+          if (includeAnswers) {
+            if (q.hints && q.hints.length) {
+              body += "<div class='exp'>Gợi ý: " + q.hints.map(function (h) { return self.esc(h); }).join(" | ") + "</div>";
+            }
+            if (q.solutionSteps && q.solutionSteps.length) {
+              body += "<div class='exp'>Các bước giải:<br/>" + q.solutionSteps.map(function (st) { return "- " + self.esc(st); }).join("<br/>") + "</div>";
+            } else if (q.explanation) {
+              body += "<div class='exp'>Lời giải: " + self.esc(q.explanation) + "</div>";
+            }
+          }
+          body += "</div>";
+        });
+      }
+
+      var suffix = includeAnswers ? "_DapAn" : "_DeBai";
+      storage.exportWordDoc((ass.title || ass.id) + suffix, ass.title, body);
+      this.showToast(includeAnswers ? "Đã tải xuống Đề + Đáp án (.doc)." : "Đã tải xuống Đề bài tập (.doc).");
+    },
+
+    downloadSubmittedFile: function (sub, fallbackName) {
+      if (!sub || !sub.fileId || !storage) return;
+      var self = this;
+      storage.getFile(sub.fileId, this.data).then(function (rec) {
+        if (rec && rec.blob) {
+          storage.triggerDownload(rec.blob, rec.name || sub.fileName || fallbackName || "bai-lam");
+          self.showToast("Đang tải bài làm: " + (rec.name || sub.fileName));
+        } else {
+          self.showToast("Không tìm thấy tệp bài nộp trong trình duyệt.");
+        }
+      });
+    },
+
     switchRole: function (role) {
       if (!MENU_CONFIG[role]) return;
       this.state.role = role;
       this.state.screen = MENU_CONFIG[role].items[0].id;
       this.state.studentActiveQuiz = null;
+      this.state.studentActiveMaterialId = null;
       this.state.adminSelectedClassId = null;
+      this.save();
       this.renderAll();
     },
 
     navigate: function (screenId) {
       this.state.screen = screenId;
       this.state.studentActiveQuiz = null;
+      this.state.studentActiveMaterialId = null;
+      this.save();
       this.renderAll();
       window.scrollTo({ top: 0, behavior: "auto" });
     },
@@ -397,9 +663,14 @@
     },
 
     renderHeader: function () {
+      var brandTitle = document.getElementById("brand-title-label");
+      if (brandTitle) {
+        brandTitle.textContent = this.data.center.name;
+      }
       var centerLabel = document.getElementById("center-name-label");
       if (centerLabel) {
-        centerLabel.textContent = this.data.center.name;
+        var activeTeacher = this.getActiveTeacher();
+        centerLabel.textContent = "Nền tảng Active Learning • Khối Lớp 6 • GV: " + (activeTeacher ? activeTeacher.name : "Đặng Minh Phát");
       }
       var currentRole = this.state.role;
       document.querySelectorAll(".role-btn").forEach(function (btn) {
@@ -422,14 +693,15 @@
         userName = branch.managerName;
         userMeta = branch.name + " • " + branchClasses.length + " lớp";
       } else if (role === "teacher") {
-        var t = this.getDemoTeacher();
-        var tClasses = this.data.classes.filter(function (c) { return c.teacherId === t.id; });
+        var t = this.getActiveTeacher();
+        var tClasses = this.getTeacherClasses(t);
         userName = t.name;
-        userMeta = "Môn " + t.subject + " • Dạy " + tClasses.length + " lớp";
+        userMeta = "Môn " + t.subject + " • " + this.getBranchName(t.branchId) + " • " + tClasses.length + " lớp";
       } else if (role === "student") {
-        var s = this.getDemoStudent();
+        var s = this.getActiveStudent();
+        var sCls = this.data.classes.find(function (c) { return c.id === s.classId; });
         userName = s.name;
-        userMeta = "Lớp " + this.getClassName(s.classId) + " • Học sinh mẫu";
+        userMeta = "Lớp " + this.getClassName(s.classId) + (sCls ? " • Môn " + sCls.subject : "");
       } else {
         var p = this.getDemoParent();
         var child = this.getDemoChildOfParent(p);
@@ -487,6 +759,7 @@
     },
 
     openModal: function (title, bodyHtml) {
+      if (storage) storage.revokeActiveUrls();
       var backdrop = document.getElementById("modal-backdrop");
       document.getElementById("modal-title").textContent = title;
       document.getElementById("modal-body").innerHTML = bodyHtml;
@@ -494,6 +767,7 @@
     },
 
     closeModal: function () {
+      if (storage) storage.revokeActiveUrls();
       document.getElementById("modal-backdrop").classList.add("hidden");
       document.getElementById("modal-body").innerHTML = "";
     },
@@ -505,7 +779,89 @@
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(function () {
         toast.classList.add("hidden");
-      }, 2800);
+      }, 3000);
+    },
+
+    openBackupModal: function () {
+      var d = this.data;
+      this.openModal(
+        "Quản lý & Sao lưu dữ liệu",
+        "<div>" +
+          "<p style='font-size:13.5px; color:var(--color-text-muted); margin-bottom:14px;'>" +
+            "Mọi thay đổi (học liệu, tệp tải lên, bài tập, điểm số, chấm công) đều được <strong>tự động lưu trên trình duyệt này</strong> kể cả khi tải lại trang." +
+          "</p>" +
+          "<div class='stats-grid stats-grid-3' style='margin-bottom:16px;'>" +
+            "<div class='stat-card'><div class='stat-label'>Giáo viên / Lớp</div><div class='stat-value' style='font-size:20px;'>" + d.teachers.length + " / " + d.classes.length + "</div></div>" +
+            "<div class='stat-card'><div class='stat-label'>Học liệu</div><div class='stat-value' style='font-size:20px;'>" + d.materials.length + "</div></div>" +
+            "<div class='stat-card'><div class='stat-label'>Bài tập / Bài nộp</div><div class='stat-value' style='font-size:20px;'>" + d.assignments.length + " / " + d.studentSubmissions.length + "</div></div>" +
+          "</div>" +
+          "<div class='quiz-question'>" +
+            "<div class='quiz-q-title'>1. Xuất tệp sao lưu toàn bộ (JSON + tệp đính kèm)</div>" +
+            "<p style='font-size:13px; color:var(--color-text-light); margin-bottom:10px;'>Dùng để lưu trữ dự phòng hoặc chuyển toàn bộ lớp học, tài liệu và bài tập sang máy tính khác.</p>" +
+            "<button type='button' class='btn btn-primary btn-sm' id='btn-export-backup'>Tải xuống tệp sao lưu (.json)</button>" +
+          "</div>" +
+          "<div class='quiz-question'>" +
+            "<div class='quiz-q-title'>2. Khôi phục từ tệp sao lưu (.json)</div>" +
+            "<p style='font-size:13px; color:var(--color-text-light); margin-bottom:10px;'>Chọn tệp <code>CLP_SaoLuu_...json</code> đã xuất trước đó.</p>" +
+            "<input type='file' id='input-import-backup' accept='.json,application/json' class='form-control' />" +
+          "</div>" +
+          "<div class='quiz-question' style='border-color:#fecaca; background:#fef2f2;'>" +
+            "<div class='quiz-q-title' style='color:#991b1b;'>3. Đặt lại về dữ liệu mẫu ban đầu</div>" +
+            "<p style='font-size:13px; color:#7f1d1d; margin-bottom:10px;'>Xóa toàn bộ dữ liệu và tệp đã tải lên trong trình duyệt để quay về bản mẫu gốc.</p>" +
+            "<button type='button' class='btn btn-danger btn-sm' id='btn-reset-demo'>Khôi phục dữ liệu mẫu</button>" +
+          "</div>" +
+          "<div class='form-actions'>" +
+            "<button type='button' class='btn btn-outline' onclick='window.CLP.closeModal()'>Đóng</button>" +
+          "</div>" +
+        "</div>"
+      );
+
+      document.getElementById("btn-export-backup").addEventListener("click", function () {
+        if (!storage) return;
+        storage.exportFullBackup(CLP.data).then(function (fileCount) {
+          CLP.showToast("Đã xuất sao lưu (kèm " + fileCount + " tệp đính kèm).");
+        });
+      });
+
+      document.getElementById("input-import-backup").addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file || !storage) return;
+        storage.importFullBackup(file).then(function (res) {
+          CLP.data = hydrateData(res.data);
+          CLP.state.teacherId = CLP.data.teachers[0] ? CLP.data.teachers[0].id : null;
+          CLP.state.studentId = CLP.data.students[0] ? CLP.data.students[0].id : null;
+          CLP.save();
+          CLP.closeModal();
+          CLP.renderAll();
+          CLP.showToast("Đã khôi phục dữ liệu thành công (" + res.fileCount + " tệp đính kèm).");
+        }).catch(function (err) {
+          CLP.showToast(err.message || "Không thể nhập tệp sao lưu.");
+        });
+      });
+
+      document.getElementById("btn-reset-demo").addEventListener("click", function () {
+        if (!window.confirm("Bạn có chắc muốn xóa mọi dữ liệu đang lưu trên trình duyệt và quay về dữ liệu mẫu ban đầu?")) {
+          return;
+        }
+        var fresh = JSON.parse(JSON.stringify(window.DEMO_DATA));
+        var done = function () {
+          CLP.data = fresh;
+          CLP.state.teacherId = fresh.demoUsers.teacherId;
+          CLP.state.studentId = fresh.demoUsers.studentId;
+          CLP.state.adminBranchId = fresh.demoUsers.branchId;
+          CLP.state.teacherResultClassId = null;
+          CLP.state.teacherResultAssignmentId = null;
+          CLP.state.teacherClassSelectedId = null;
+          CLP.state.studentActiveQuiz = null;
+          CLP.state.studentActiveMaterialId = null;
+          CLP.save();
+          CLP.closeModal();
+          CLP.renderAll();
+          CLP.showToast("Đã khôi phục về dữ liệu mẫu ban đầu.");
+        };
+        if (storage) storage.resetAllStorage().then(done);
+        else done();
+      });
     }
   };
 
@@ -517,6 +873,13 @@
         CLP.switchRole(btn.getAttribute("data-role"));
       });
     });
+
+    var backupBtn = document.getElementById("btn-open-backup");
+    if (backupBtn) {
+      backupBtn.addEventListener("click", function () {
+        CLP.openBackupModal();
+      });
+    }
 
     var modalClose = document.getElementById("modal-close");
     var modalBackdrop = document.getElementById("modal-backdrop");

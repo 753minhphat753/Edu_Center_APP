@@ -1,14 +1,18 @@
-# Connected Learning Platform – Web Demo
+# Connected Learning Platform
 
-Bản mẫu giao diện (HTML + CSS + JavaScript thuần, không backend, không đăng nhập) dành cho trung tâm dạy thêm văn hóa, giúp xem trước các chức năng cho 4 vai trò: **Quản trị trung tâm**, **Giáo viên**, **Học sinh**, **Phụ huynh**.
+Ứng dụng web giảng dạy và quản lý lớp học (HTML + CSS + JavaScript thuần, không cần cài server hay Node.js, lưu dữ liệu tự động trên trình duyệt qua `localStorage` & `IndexedDB`) hỗ trợ 4 vai trò: **Quản trị trung tâm**, **Giáo viên**, **Học sinh**, **Phụ huynh**.
 
 ---
 
-## 1. Cách mở xem ngay trên máy tính
+## 1. Cách mở và sử dụng ngay trên máy tính
 
 1. Mở thư mục dự án.
-2. **Bấm đúp chuột vào file `index.html`** (mở bằng Chrome, Edge, Firefox hoặc Safari đều chạy được ngay, không cần cài Node.js hay chạy lệnh build).
-3. Ở thanh trên cùng, bấm chọn từng vai trò để trải nghiệm giao diện tương ứng. Các thao tác thêm/gửi/nhận xét/chấm công/nộp bài được lưu tạm trong phiên xem (tải lại trang `F5` sẽ quay về dữ liệu mẫu ban đầu).
+2. **Bấm đúp chuột vào file `index.html`** (mở bằng Chrome, Edge, Firefox hoặc Safari đều chạy được ngay).
+3. Ở thanh trên cùng, bấm chọn từng vai trò để sử dụng:
+   - **Giáo viên**: Chọn/chuyển đổi giáo viên theo từng chi nhánh và mọi môn học (hoặc thêm giáo viên & môn mới), **upload và download tệp học liệu thật** (PDF, Word, Slide, Ảnh...), **tạo/upload và tải xuống bài tập** (`.doc` bản học sinh, `.doc` kèm đáp án, `.json`, tệp gốc), nhập nhanh câu hỏi trắc nghiệm, quản lý lớp & điểm danh học sinh, chấm bài (kèm file ảnh/tự luận học sinh nộp), xuất bảng điểm CSV/Excel, chấm công & xem lịch tuần/tháng.
+   - **Học sinh**: Chọn học sinh theo lớp, xem thông báo của lớp, xem/tải tài liệu học liệu, đánh dấu đã học, tải đề bài, làm trắc nghiệm (có đếm thời gian nếu đặt) hoặc nộp ảnh/file bài tự luận, xem tiến độ & nhận xét giáo viên.
+   - **Quản lý chi nhánh & Phụ huynh**: Quản lý đa chi nhánh, tính lương, phản hồi phụ huynh, thông báo và theo dõi tiến độ của con.
+4. Dữ liệu và tệp đã tải lên được **tự động lưu trên trình duyệt**. Bạn có thể bấm nút **Sao lưu / Dữ liệu** ở góc trên phải để **xuất file sao lưu `.json`** (kèm toàn bộ tệp đính kèm), **khôi phục từ file**, hoặc **đặt lại về dữ liệu mẫu ban đầu**.
 
 ---
 
