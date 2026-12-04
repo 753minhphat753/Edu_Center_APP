@@ -244,7 +244,7 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
 
     renderTeacherBar: function (CLP) {
       var teacher = CLP.getActiveTeacher();
-      var myClasses = CLP.getTeacherClasses(teacher);
+      var gradeLabel = CLP.getTeacherGradeLabel(teacher);
       var groupedOpts = CLP.data.branches.map(function (b) {
         var bTeachers = CLP.data.teachers.filter(function (t) { return t.branchId === b.id; });
         if (!bTeachers.length) return "";
@@ -256,20 +256,16 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
         return "<optgroup label='" + CLP.esc(b.name) + "'>" + opts + "</optgroup>";
       }).join("");
 
-      var classNames = myClasses.length
-        ? myClasses.map(function (c) { return c.name; }).join(", ")
-        : "Chưa gán lớp (có thể tạo lớp ở mục Lớp dạy)";
-
       return (
         "<div class='branch-bar'>" +
           "<div class='branch-bar-left'>" +
             "<label class='form-label' for='teacher-active-select' style='margin:0;'>Giáo viên:</label>" +
-            "<select class='form-control' id='teacher-active-select' style='width:auto; min-width:260px;'>" + groupedOpts + "</select>" +
+            "<select class='form-control' id='teacher-active-select' style='width:auto; min-width:250px;'>" + groupedOpts + "</select>" +
             "<button type='button' class='btn btn-outline btn-sm' id='btn-quick-add-teacher'>+ Thêm giáo viên</button>" +
           "</div>" +
-          "<div style='font-size:13px; color:var(--color-text-muted);'>" +
-            "<span class='badge badge-primary' style='margin-right:6px;'>Môn " + CLP.esc(teacher.subject) + "</span>" +
-            "<span>" + CLP.esc(CLP.getBranchName(teacher.branchId)) + " • Lớp: <strong>" + CLP.esc(classNames) + "</strong></span>" +
+          "<div style='display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--color-text-muted);'>" +
+            "<span class='badge badge-primary'>Môn " + CLP.esc(teacher.subject) + "</span>" +
+            "<span class='badge badge-gray'><strong>" + CLP.esc(gradeLabel) + "</strong></span>" +
           "</div>" +
         "</div>"
       );
@@ -334,14 +330,6 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
         }).join("");
 
       var listHtml = filtered.map(function (m) {
-        var sizeTag = m.fileSize && window.CLP_STORAGE ? " (" + window.CLP_STORAGE.formatBytes(m.fileSize) + ")" : "";
-        var fileBadge = m.fileId
-          ? "<span class='badge badge-success'>Tệp thật: " + CLP.esc(m.fileName) + sizeTag + "</span>"
-          : (m.fileName ? "<span class='badge badge-gray'>Tài liệu: " + CLP.esc(m.fileName) + "</span>" : "");
-        var linkBadge = m.externalUrl
-          ? "<a href='" + CLP.esc(m.externalUrl) + "' target='_blank' rel='noopener noreferrer' class='badge badge-primary'>Mở liên kết ngoài ↗</a>"
-          : "";
-
         return (
           "<div class='item-card'>" +
             "<div class='item-card-main'>" +
@@ -349,16 +337,10 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
               "<div class='item-card-meta'>" +
                 "<span class='badge badge-primary'>" + CLP.esc(m.subject) + "</span>" +
                 "<span class='badge badge-gray'>" + (m.classId ? "Lớp " + CLP.esc(CLP.getClassName(m.classId)) : "Dùng chung môn") + "</span>" +
-                (m.lesson ? "<span>" + CLP.esc(m.lesson) + "</span>" : "") +
-                fileBadge +
-                linkBadge +
-                "<span>•</span>" +
-                "<span>" + CLP.esc(CLP.getTeacherName(m.teacherId)) + " • " + CLP.esc(m.createdAt) + "</span>" +
               "</div>" +
-              (m.content ? "<p class='item-card-desc'>" + CLP.esc(m.content.length > 160 ? m.content.slice(0, 160) + "..." : m.content) + "</p>" : "") +
             "</div>" +
             "<div class='item-card-actions'>" +
-              "<button type='button' class='btn btn-outline btn-sm' data-view-material='" + CLP.esc(m.id) + "'>Xem</button>" +
+              "<button type='button' class='btn btn-outline btn-sm' data-view-material='" + CLP.esc(m.id) + "'>Chi tiết</button>" +
               "<button type='button' class='btn btn-primary btn-sm' data-download-material='" + CLP.esc(m.id) + "'>Tải xuống</button>" +
               "<button type='button' class='btn btn-outline btn-sm' data-edit-material='" + CLP.esc(m.id) + "'>Sửa</button>" +
               "<button type='button' class='btn btn-danger-outline btn-sm' data-delete-material='" + CLP.esc(m.id) + "'>Xóa</button>" +
@@ -1883,19 +1865,25 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
           var mid = btn.getAttribute("data-view-material");
           var mat = CLP.data.materials.find(function (m) { return m.id === mid; });
           if (!mat) return;
+          var sizeTag = mat.fileSize && window.CLP_STORAGE ? " (" + window.CLP_STORAGE.formatBytes(mat.fileSize) + ")" : "";
+          var linkedAss = mat.linkedAssignmentId
+            ? CLP.data.assignments.find(function (a) { return a.id === mat.linkedAssignmentId; })
+            : null;
 
           CLP.openModal(
-            mat.title,
+            "Chi tiết học liệu: " + mat.title,
             "<div>" +
               "<div class='item-card-meta' style='margin-bottom:14px;'>" +
                 "<span class='badge badge-primary'>" + CLP.esc(mat.subject) + "</span>" +
                 "<span class='badge badge-gray'>" + (mat.classId ? "Lớp " + CLP.esc(CLP.getClassName(mat.classId)) : "Dùng chung môn") + "</span>" +
-                (mat.lesson ? "<span>" + CLP.esc(mat.lesson) + "</span>" : "") +
-                "<span>• " + CLP.esc(CLP.getTeacherName(mat.teacherId)) + "</span>" +
+                (mat.lesson ? "<span class='badge badge-gray'>" + CLP.esc(mat.lesson) + "</span>" : "") +
+                "<span>GV: " + CLP.esc(CLP.getTeacherName(mat.teacherId)) + "</span>" +
+                (mat.createdAt ? "<span>• Ngày đăng: " + CLP.esc(mat.createdAt) + "</span>" : "") +
               "</div>" +
-              (mat.externalUrl ? "<p style='margin-bottom:10px;'><strong>Liên kết:</strong> <a href='" + CLP.esc(mat.externalUrl) + "' target='_blank' rel='noopener noreferrer'>" + CLP.esc(mat.externalUrl) + "</a></p>" : "") +
-              (mat.fileId ? "<div id='mat-preview-mount' style='margin-bottom:12px;'></div>" : (mat.fileName ? "<p style='font-size:13px; color:var(--color-text-light); margin-bottom:10px;'>Tệp tài liệu: <strong>" + CLP.esc(mat.fileName) + "</strong></p>" : "")) +
-              "<div class='quiz-explanation' style='white-space:pre-line; line-height:1.6;'>" + CLP.esc(mat.content) + "</div>" +
+              (linkedAss ? "<p style='font-size:13px; margin-bottom:10px;'><strong>Bài tập thực hành liên kết:</strong> " + CLP.esc(linkedAss.title) + "</p>" : "") +
+              (mat.externalUrl ? "<p style='font-size:13px; margin-bottom:10px;'><strong>Liên kết ngoài:</strong> <a href='" + CLP.esc(mat.externalUrl) + "' target='_blank' rel='noopener noreferrer'>" + CLP.esc(mat.externalUrl) + "</a></p>" : "") +
+              (mat.fileId ? "<div id='mat-preview-mount' style='margin-bottom:12px;'></div>" : (mat.fileName ? "<p style='font-size:13px; color:var(--color-text-light); margin-bottom:10px;'>Tệp tài liệu: <strong>" + CLP.esc(mat.fileName) + sizeTag + "</strong></p>" : "")) +
+              "<div class='quiz-explanation' style='white-space:pre-line; line-height:1.6;'><strong>Nội dung tóm tắt:</strong>\n" + CLP.esc(mat.content || "Không có ghi chú.") + "</div>" +
               "<div class='form-actions'>" +
                 "<button type='button' class='btn btn-primary' id='modal-btn-dl-mat'>Tải xuống học liệu</button>" +
                 "<button type='button' class='btn btn-outline' onclick='window.CLP.closeModal()'>Đóng</button>" +

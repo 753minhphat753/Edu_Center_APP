@@ -133,6 +133,7 @@
       teacherAttendanceDate: null,
       teacherCalendarMode: "week",
       teacherCalendarOffset: 0,
+      sidebarCollapsed: Boolean(savedUi && savedUi.sidebarCollapsed),
       studentLessonFilter: { lesson: "all", query: "" },
       studentActiveMaterialId: null,
       studentHomeworkFilter: { status: "all", query: "" },
@@ -148,7 +149,8 @@
         screen: this.state.screen,
         teacherId: this.state.teacherId,
         studentId: this.state.studentId,
-        adminBranchId: this.state.adminBranchId
+        adminBranchId: this.state.adminBranchId,
+        sidebarCollapsed: Boolean(this.state.sidebarCollapsed)
       });
     },
 
@@ -421,6 +423,22 @@
       });
     },
 
+    getTeacherGradeLabel: function (teacher) {
+      var myClasses = this.getTeacherClasses(teacher);
+      if (!myClasses.length) return "Chưa gán lớp";
+      var grades = [];
+      myClasses.forEach(function (c) {
+        var m = String(c.name || "").match(/\b([1-9]|1[0-2])(?=[A-Za-z]|\b)/);
+        if (m && grades.indexOf(m[1]) === -1) {
+          grades.push(m[1]);
+        }
+      });
+      if (grades.length) {
+        return "Lớp " + grades.join(", ");
+      }
+      return myClasses.map(function (c) { return c.name; }).join(", ");
+    },
+
     getActiveStudent: function () {
       var sid = this.state.studentId || this.data.demoUsers.studentId;
       return this.data.students.find(function (s) { return s.id === sid; }) || this.data.students[0];
@@ -662,6 +680,29 @@
       this.renderCurrent();
     },
 
+    syncSidebarState: function () {
+      var sidebar = document.getElementById("app-sidebar");
+      var btn = document.getElementById("btn-toggle-sidebar");
+      var collapsed = Boolean(this.state.sidebarCollapsed);
+      if (sidebar) {
+        sidebar.classList.toggle("is-collapsed", collapsed);
+      }
+      if (btn) {
+        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        btn.setAttribute("title", collapsed ? "Mở rộng thanh menu" : "Thu gọn thanh menu");
+        var iconEl = btn.querySelector(".sidebar-toggle-icon");
+        var txtEl = btn.querySelector(".sidebar-toggle-text");
+        if (iconEl) iconEl.textContent = collapsed ? "»" : "«";
+        if (txtEl) txtEl.textContent = collapsed ? "Mở rộng" : "Thu gọn menu";
+      }
+    },
+
+    toggleSidebar: function () {
+      this.state.sidebarCollapsed = !this.state.sidebarCollapsed;
+      this.save();
+      this.syncSidebarState();
+    },
+
     renderHeader: function () {
       var brandTitle = document.getElementById("brand-title-label");
       if (brandTitle) {
@@ -718,12 +759,14 @@
       sidebarNav.innerHTML = config.items.map(function (item) {
         var activeCls = item.id === currentScreen ? " active" : "";
         return (
-          "<button type='button' class='nav-item" + activeCls + "' data-screen='" + item.id + "'>" +
+          "<button type='button' class='nav-item" + activeCls + "' data-screen='" + item.id + "' title='" + CLP.esc(item.label) + "'>" +
             ICONS[item.icon] +
             "<span>" + CLP.esc(item.label) + "</span>" +
           "</button>"
         );
       }).join("");
+
+      this.syncSidebarState();
 
       mobileNav.innerHTML = config.items.map(function (item) {
         var activeCls = item.id === currentScreen ? " active" : "";
@@ -878,6 +921,13 @@
     if (backupBtn) {
       backupBtn.addEventListener("click", function () {
         CLP.openBackupModal();
+      });
+    }
+
+    var toggleSidebarBtn = document.getElementById("btn-toggle-sidebar");
+    if (toggleSidebarBtn) {
+      toggleSidebarBtn.addEventListener("click", function () {
+        CLP.toggleSidebar();
       });
     }
 

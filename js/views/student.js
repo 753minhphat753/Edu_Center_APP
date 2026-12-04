@@ -284,24 +284,17 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
 
       var listHtml = filtered.map(function (m) {
         var isLearned = Boolean(progressMap[m.id]);
-        var fileTag = m.fileId
-          ? "<span class='badge badge-success'>File đính kèm: " + CLP.esc(m.fileName) + "</span>"
-          : (m.fileName ? "<span class='badge badge-gray'>Tài liệu: " + CLP.esc(m.fileName) + "</span>" : "");
         return (
           "<div class='item-card'>" +
             "<div class='item-card-main'>" +
               "<div class='item-card-title'>" + CLP.esc(m.title) + "</div>" +
               "<div class='item-card-meta'>" +
                 "<span class='badge badge-primary'>" + CLP.esc(m.subject) + "</span>" +
-                (isLearned ? "<span class='badge badge-success'>Đã ôn xong ✓</span>" : "<span class='badge badge-gray'>Chưa ôn</span>") +
-                (m.lesson ? "<span>" + CLP.esc(m.lesson) + "</span>" : "") +
-                fileTag +
-                "<span>• " + CLP.esc(CLP.getTeacherName(m.teacherId)) + " • " + CLP.esc(m.createdAt) + "</span>" +
+                "<span class='badge badge-gray'>" + (m.classId ? "Lớp " + CLP.esc(CLP.getClassName(m.classId)) : "Dùng chung môn") + "</span>" +
               "</div>" +
-              (m.content ? "<p class='item-card-desc'>" + CLP.esc(m.content.length > 150 ? m.content.slice(0, 150) + "..." : m.content) + "</p>" : "") +
             "</div>" +
             "<div class='item-card-actions'>" +
-              "<button type='button' class='btn btn-primary btn-sm' data-student-lesson='" + CLP.esc(m.id) + "'>Xem & Ôn bài</button>" +
+              "<button type='button' class='btn btn-primary btn-sm' data-student-lesson='" + CLP.esc(m.id) + "'>Chi tiết</button>" +
               "<button type='button' class='btn btn-outline btn-sm' data-student-dl-lesson='" + CLP.esc(m.id) + "'>Tải file</button>" +
               "<button type='button' class='btn " + (isLearned ? "btn-success" : "btn-outline") + " btn-sm' data-toggle-learned='" + CLP.esc(m.id) + "'>" + (isLearned ? "Đã ôn ✓" : "Đánh dấu đã ôn") + "</button>" +
             "</div>" +
@@ -415,7 +408,12 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
         "<div class='page-header'>" +
           "<div>" +
             "<h2 class='page-title'>" + CLP.esc(mat.title) + "</h2>" +
-            "<p class='page-desc'>Môn " + CLP.esc(mat.subject) + (mat.lesson ? " • " + CLP.esc(mat.lesson) : "") + " • GV: " + CLP.esc(CLP.getTeacherName(mat.teacherId)) + "</p>" +
+            "<p class='page-desc'>Môn " + CLP.esc(mat.subject) +
+              " • " + (mat.classId ? "Lớp " + CLP.esc(CLP.getClassName(mat.classId)) : "Dùng chung môn") +
+              (mat.lesson ? " • " + CLP.esc(mat.lesson) : "") +
+              " • GV: " + CLP.esc(CLP.getTeacherName(mat.teacherId)) +
+              (mat.createdAt ? " • Ngày đăng: " + CLP.esc(mat.createdAt) : "") +
+            "</p>" +
           "</div>" +
           "<div class='toolbar'>" +
             "<button type='button' class='btn btn-outline' id='btn-back-lessons'>← Danh sách bài học</button>" +

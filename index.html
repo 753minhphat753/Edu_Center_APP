@@ -45,7 +45,13 @@
        ========================================================= -->
   <div class="app-shell">
     <!-- Menu bên trái trên máy tính -->
-    <aside class="sidebar" aria-label="Menu chức năng">
+    <aside class="sidebar" id="app-sidebar" aria-label="Menu chức năng">
+      <div class="sidebar-top">
+        <button type="button" class="sidebar-toggle-btn" id="btn-toggle-sidebar" aria-expanded="true" title="Thu gọn / Mở rộng thanh menu">
+          <span class="sidebar-toggle-icon" aria-hidden="true">«</span>
+          <span class="sidebar-toggle-text">Thu gọn menu</span>
+        </button>
+      </div>
       <div class="sidebar-profile" id="sidebar-profile"></div>
       <nav class="sidebar-nav" id="sidebar-nav"></nav>
     </aside>
