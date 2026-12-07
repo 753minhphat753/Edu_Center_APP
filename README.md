@@ -18,8 +18,10 @@
 
 3. Chức năng chính:
    - **Giáo viên → Học liệu**: đăng tệp bài giảng (PDF, Word .docx, Ảnh; chọn được nhiều tệp) cho từng lớp và ngày dạy. Bấm **Mở xem** để trình chiếu toàn màn hình khi giảng, **Tải xuống** để dùng lại, **Dùng lại** để giao cho lớp hoặc năm học khác. Có thống kê số học sinh đã xem lại.
-   - **Giáo viên → Bài tập**: có 2 cách tạo đề:
-     1. *Tải file đề + nhập đáp án*: dùng **Thêm nhanh** số câu, rồi dán chuỗi đáp án (`ABCD...` hoặc `1A 2B...`).
+   - **Giáo viên → Bài tập**: tải file đề gốc (PDF, Word, Ảnh; nhiều tệp) và giao cho lớp là xong. Bấm **Mở đề** để trình chiếu hoặc tải xuống. Học sinh nộp ảnh bài làm, giáo viên chấm tay.
+
+     Nếu muốn chấm tự động, mở mục **Thêm phiếu trả lời chấm tự động** (không bắt buộc):
+     1. *Phiếu đáp án theo file đề*: dùng **Thêm nhanh** số câu, rồi dán chuỗi đáp án (`ABCD...` hoặc `1A 2B...`).
      2. *Dán văn bản / file Word theo mẫu*: `Câu 1: ... A. ... Đáp án: B`. Câu không có phương án mà có `Đáp án: 13` là câu trả lời ngắn; ghi `Câu 3 (tự luận):` là câu tự luận.
 
      Có cài đặt hạn nộp, cho xem đáp án, cho làm lại, lời giải chung.
@@ -27,7 +29,7 @@
      1. *Nhận xét bài tập*: danh sách bài chờ chấm, xem ảnh bài làm (xoay ảnh được), chấm điểm tự luận, viết nhận xét, gửi ảnh lời giải, xuất bảng điểm CSV.
      2. *Nhận xét chung*: nhận xét theo kỳ (ưu điểm, cần cải thiện, đề xuất với phụ huynh), kèm số liệu học tập, xuất phiếu `.doc` để trình bày với phụ huynh.
    - **Học sinh → Bài học & Review**: xem lại bài giảng của lớp, ghi chú tự ôn (tự lưu).
-   - **Học sinh → Bài tập**: làm bài trong cửa sổ tập trung. Trắc nghiệm và trả lời ngắn chấm ngay; tự luận chụp ảnh nộp (ảnh tự nén). Xem điểm, nhận xét và lời giải của giáo viên, làm lại nếu được phép.
+   - **Học sinh → Bài tập**: xem file đề và làm bài trong cửa sổ tập trung. Bài chỉ có file đề thì chụp ảnh bài làm để nộp. Nếu có phiếu trả lời, trắc nghiệm và trả lời ngắn chấm ngay; tự luận chụp ảnh nộp (ảnh tự nén). Xem điểm, nhận xét và lời giải của giáo viên, làm lại nếu được phép.
    - **Quản lý**: giữ nguyên các màn hình cũ (tổng quan, lớp, tài khoản, chấm công & lương, phản hồi, thông báo). Vai trò **Phụ huynh** tạm ẩn.
 4. Nút **Sao lưu / Dữ liệu** (giáo viên và quản lý): xuất file sao lưu `.json` kèm toàn bộ tệp, khôi phục từ file, hoặc xóa toàn bộ dữ liệu.
 

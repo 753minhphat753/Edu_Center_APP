@@ -304,7 +304,7 @@
     if (st.mcq) parts.push(st.mcq + " trắc nghiệm");
     if (st.short) parts.push(st.short + " trả lời ngắn");
     if (st.essay) parts.push(st.essay + " tự luận");
-    return parts.join(" • ") || "Chưa có câu hỏi";
+    return parts.join(" • ") || "Làm theo file đề";
   }
 
   // Chấm phần tự động; trả về chi tiết từng câu
@@ -347,6 +347,17 @@
 
   function hasEssay(ass) {
     return (ass.questions || []).some(function (q) { return q.kind === "essay"; });
+  }
+
+  // Bài cần học sinh nộp ảnh và giáo viên chấm tay: có tự luận, hoặc chỉ giao file đề
+  function needsUpload(ass) {
+    return !(ass.questions || []).length || hasEssay(ass);
+  }
+
+  // File đề của bài tập (dữ liệu cũ chỉ có một tệp ở ass.file)
+  function paperFiles(ass) {
+    if (ass.files && ass.files.length) return ass.files;
+    return ass.file && ass.file.fileId ? [ass.file] : [];
   }
 
   /* --------------------------------------------------------------------------
@@ -436,6 +447,8 @@
     gradeAuto: gradeAuto,
     computeScore: computeScore,
     hasEssay: hasEssay,
+    needsUpload: needsUpload,
+    paperFiles: paperFiles,
     materialClassIds: materialClassIds,
     materialsForClass: materialsForClass,
     assignmentsForClass: assignmentsForClass,

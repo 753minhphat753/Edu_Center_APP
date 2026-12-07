@@ -587,6 +587,7 @@ h1, h2, h3, h4, p {
 }
 
 .file-drop-zone {
+  display: block; /* thẻ <label> mặc định là inline nên khung bị vỡ khi có nhiều dòng */
   border: 1.5px dashed var(--color-primary-border);
   background-color: var(--color-primary-soft);
   border-radius: var(--radius-md);
@@ -1582,7 +1583,7 @@ body.focus-open { overflow: hidden; }
 
 /* Trình xem tệp */
 .file-attached-bar { flex-wrap: wrap; gap: 8px; }
-.file-attached-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.file-attached-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .file-attached-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .file-viewer { background: #e5e7eb; border-radius: var(--radius-md); overflow: auto; margin-top: 10px; }
 .file-viewer:fullscreen { border-radius: 0; margin: 0; }
@@ -1611,7 +1612,7 @@ body.focus-open { overflow: hidden; }
   background: var(--color-surface-muted); font: inherit; font-size: 12.5px; cursor: pointer; color: var(--color-text);
 }
 .file-chip:hover { border-color: var(--color-primary); }
-.file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.file-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
 .file-chip-size { color: var(--color-text-light); }
 
 .viewer-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -1623,14 +1624,14 @@ body.focus-open { overflow: hidden; }
 .meta-label { color: var(--color-text-light); }
 .viewer-desc { font-size: 13.5px; background: var(--color-primary-soft); border-radius: 6px; padding: 10px; white-space: pre-wrap; }
 .viewer-files-title { font-size: 12px; font-weight: 600; color: var(--color-text-light); text-transform: uppercase; letter-spacing: .04em; }
-.viewer-files { display: grid; gap: 4px; }
+.viewer-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .viewer-file {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
   padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; font-size: 13px; cursor: pointer; color: inherit;
 }
 .viewer-file:hover { background: var(--color-surface-muted); }
 .viewer-file.active { background: var(--color-primary-soft); border-color: var(--color-primary-border); font-weight: 600; }
-.viewer-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-file-name { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
 .btn-block { width: 100%; }
 .viewer-main { min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px; }
 .viewer-note { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--color-border); padding-top: 12px; }
@@ -1879,3 +1880,9 @@ body.focus-open { overflow: hidden; }
 .file-viewer:fullscreen.file-viewer-pdfjs { max-height: none; }
 .runner-paper .file-viewer-pdfjs { max-height: calc(100vh - 210px); }
 @media (max-width: 1024px) { .runner-paper .file-viewer-pdfjs { max-height: 70vh; } }
+
+/* Bài tập chỉ có file đề: dành phần lớn màn hình cho đề */
+.runner-split.runner-paper-only { grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); }
+.paper-tabs { margin: 0 0 8px; }
+.paper-tabs .file-chip.active { border-color: var(--color-primary); background: var(--color-primary-soft); }
+@media (max-width: 1024px) { .runner-split.runner-paper-only { grid-template-columns: 1fr; } }

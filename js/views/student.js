@@ -197,7 +197,7 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
     return (
       "<div class='page-header'>" +
         "<div><h2 class='page-title'>Bài tập</h2>" +
-        "<p class='page-desc'>Luyện tập thêm ở nhà. Trắc nghiệm & trả lời ngắn làm trực tiếp trên web; tự luận làm ra giấy rồi chụp ảnh nộp.</p></div>" +
+        "<p class='page-desc'>Luyện tập thêm ở nhà. Mở đề thầy cô giao, làm ra giấy rồi chụp ảnh nộp.</p></div>" +
       "</div>" +
       "<div class='tab-bar'>" +
         "<button type='button' class='tab-btn" + (tab === "todo" ? " active" : "") + "' data-sh-tab='todo'>Cần làm" + (groups.todo.length ? " <span class='tab-count'>" + groups.todo.length + "</span>" : "") + "</button>" +
