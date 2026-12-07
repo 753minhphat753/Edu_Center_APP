@@ -1,18 +1,35 @@
 # Connected Learning Platform
 
-Ứng dụng web giảng dạy và quản lý lớp học (HTML + CSS + JavaScript thuần, không cần cài server hay Node.js, lưu dữ liệu tự động trên trình duyệt qua `localStorage` & `IndexedDB`) hỗ trợ 4 vai trò: **Quản trị trung tâm**, **Giáo viên**, **Học sinh**, **Phụ huynh**.
+Ứng dụng web giảng dạy và quản lý lớp học (HTML + CSS + JavaScript thuần, không cần cài server hay Node.js). **Bản demo hiện tại lưu dữ liệu trên trình duyệt** (`localStorage` + `IndexedDB`), nên giáo viên và học sinh phải dùng **chung một máy/trình duyệt** thì mới thấy dữ liệu của nhau. Muốn dùng thật trên nhiều máy cần chuyển sang backend (ví dụ Supabase).
 
 ---
 
-## 1. Cách mở và sử dụng ngay trên máy tính
+## 1. Cách mở và sử dụng
 
-1. Mở thư mục dự án.
-2. **Bấm đúp chuột vào file `index.html`** (mở bằng Chrome, Edge, Firefox hoặc Safari đều chạy được ngay).
-3. Ở thanh trên cùng, bấm chọn từng vai trò để sử dụng:
-   - **Giáo viên**: Chọn/chuyển đổi giáo viên theo từng chi nhánh và mọi môn học (hoặc thêm giáo viên & môn mới), **upload và download tệp học liệu thật** (PDF, Word, Slide, Ảnh...), **tạo/upload và tải xuống bài tập** (`.doc` bản học sinh, `.doc` kèm đáp án, `.json`, tệp gốc), nhập nhanh câu hỏi trắc nghiệm, quản lý lớp & điểm danh học sinh, chấm bài (kèm file ảnh/tự luận học sinh nộp), xuất bảng điểm CSV/Excel, chấm công & xem lịch tuần/tháng.
-   - **Học sinh**: Chọn học sinh theo lớp, xem thông báo của lớp, xem/tải tài liệu học liệu, đánh dấu đã học, tải đề bài, làm trắc nghiệm (có đếm thời gian nếu đặt) hoặc nộp ảnh/file bài tự luận, xem tiến độ & nhận xét giáo viên.
-   - **Quản lý chi nhánh & Phụ huynh**: Quản lý đa chi nhánh, tính lương, phản hồi phụ huynh, thông báo và theo dõi tiến độ của con.
-4. Dữ liệu và tệp đã tải lên được **tự động lưu trên trình duyệt**. Bạn có thể bấm nút **Sao lưu / Dữ liệu** ở góc trên phải để **xuất file sao lưu `.json`** (kèm toàn bộ tệp đính kèm), **khôi phục từ file**, hoặc **đặt lại về dữ liệu mẫu ban đầu**.
+1. **Bấm đúp chuột vào file `index.html`** (Chrome, Edge, Firefox, Safari).
+   Xem file Word, đọc chữ từ file .docx và hiển thị PDF trên điện thoại cần có Internet (thư viện tải từ CDN khi cần).
+2. Đăng nhập bằng một trong 3 tài khoản demo (sửa trong `js/data.js`, mục `accounts`):
+
+   | Vai trò | Tên đăng nhập | Mật khẩu |
+   |---|---|---|
+   | Quản lý | `quanly` | `trungnam123` |
+   | Giáo viên | `giaovien` | `trungnam123` |
+   | Học sinh | `hocsinh` | `trungnam123` |
+
+3. Chức năng chính:
+   - **Giáo viên → Học liệu**: đăng tệp bài giảng (PDF, Word .docx, Ảnh; chọn được nhiều tệp) cho từng lớp và ngày dạy. Bấm **Mở xem** để trình chiếu toàn màn hình khi giảng, **Tải xuống** để dùng lại, **Dùng lại** để giao cho lớp hoặc năm học khác. Có thống kê số học sinh đã xem lại.
+   - **Giáo viên → Bài tập**: có 2 cách tạo đề:
+     1. *Tải file đề + nhập đáp án*: dùng **Thêm nhanh** số câu, rồi dán chuỗi đáp án (`ABCD...` hoặc `1A 2B...`).
+     2. *Dán văn bản / file Word theo mẫu*: `Câu 1: ... A. ... Đáp án: B`. Câu không có phương án mà có `Đáp án: 13` là câu trả lời ngắn; ghi `Câu 3 (tự luận):` là câu tự luận.
+
+     Có cài đặt hạn nộp, cho xem đáp án, cho làm lại, lời giải chung.
+   - **Giáo viên → Kết quả & Nhận xét**:
+     1. *Nhận xét bài tập*: danh sách bài chờ chấm, xem ảnh bài làm (xoay ảnh được), chấm điểm tự luận, viết nhận xét, gửi ảnh lời giải, xuất bảng điểm CSV.
+     2. *Nhận xét chung*: nhận xét theo kỳ (ưu điểm, cần cải thiện, đề xuất với phụ huynh), kèm số liệu học tập, xuất phiếu `.doc` để trình bày với phụ huynh.
+   - **Học sinh → Bài học & Review**: xem lại bài giảng của lớp, ghi chú tự ôn (tự lưu).
+   - **Học sinh → Bài tập**: làm bài trong cửa sổ tập trung. Trắc nghiệm và trả lời ngắn chấm ngay; tự luận chụp ảnh nộp (ảnh tự nén). Xem điểm, nhận xét và lời giải của giáo viên, làm lại nếu được phép.
+   - **Quản lý**: giữ nguyên các màn hình cũ (tổng quan, lớp, tài khoản, chấm công & lương, phản hồi, thông báo). Vai trò **Phụ huynh** tạm ẩn.
+4. Nút **Sao lưu / Dữ liệu** (giáo viên và quản lý): xuất file sao lưu `.json` kèm toàn bộ tệp, khôi phục từ file, hoặc xóa toàn bộ dữ liệu.
 
 ---
 
@@ -30,13 +47,14 @@
 
 ---
 
-## 3. Cách sửa dữ liệu mẫu (không cần đụng code giao diện)
+## 3. Cách sửa dữ liệu khởi tạo (không cần đụng code giao diện)
 
 Mở file `js/data.js` bằng Notepad, VS Code hoặc trình soạn thảo bất kỳ:
-- **Đổi tên trung tâm & mức lương/giờ**: sửa `center.name` và `center.hourlyRate` (mặc định `50000`).
+- **Đổi tên trung tâm & mức lương/giờ**: sửa `center.name` và `center.hourlyRate` (mặc định `80000`).
 - **Thêm/sửa chi nhánh & quản lý**: sửa trong danh sách `branches` (`CN_01`, `CN_02`, `CN_03`...).
 - **Sửa tên giáo viên / lớp / học sinh / phụ huynh**: sửa trong các danh sách `teachers`, `classes`, `students`, `parents` (gắn `branchId` đúng chi nhánh).
-- **Thêm học liệu / bài tập**: thêm phần tử mới theo đúng mẫu trong `materials` hoặc `assignments` (hỗ trợ cả `type: "quiz"` trắc nghiệm và `type: "essay"` tự luận).
+- **Tài khoản demo**: sửa danh sách `accounts` (`role` là `admin` / `teacher` / `student`, `refId` là mã cơ sở / giáo viên / học sinh tương ứng).
+- Học liệu, bài tập, bài nộp và nhận xét được tạo ngay trên giao diện, không cần sửa file.
 
 ---
 
@@ -54,4 +72,4 @@ Mở file `css/style.css` và sửa các biến ngay ở đầu file trong khố
 
 Ví dụ muốn thêm màn hình mới cho vai trò **Giáo viên**:
 1. Mở `js/app.js`, tìm mục `MENU_CONFIG.teacher.items` và thêm một dòng khai báo `{ id: "ten-man-hinh", label: "Tên hiển thị", shortLabel: "Tên ngắn", icon: "grid" }`.
-2. Mở `js/views/teacher.js`, thêm nhánh `case "ten-man-hinh": return this.renderTenManHinh(CLP);` vào hàm `render(...)`, rồi viết hàm `renderTenManHinh(CLP)` trả về chuỗi HTML.
+2. Mở `js/views/teacher.js` (Học liệu, Bài tập, Kết quả nằm trong `js/views/teacher-learning.js`), thêm nhánh `case "ten-man-hinh": return this.renderTenManHinh(CLP);` vào hàm `render(...)`, rồi viết hàm `renderTenManHinh(CLP)` trả về chuỗi HTML.

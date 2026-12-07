@@ -11,7 +11,7 @@
        BANNER CỐ ĐỊNH TRÊN CÙNG (luôn hiển thị ở mọi màn hình)
        ========================================================= -->
   <div class="demo-banner" role="banner">
-    <span>Hệ thống dạy thêm chất lượng Trung Nam • Active Learning • Lưu tự động trên trình duyệt</span>
+    <span>Hệ thống dạy thêm chất lượng Trung Nam • Bản demo • Dữ liệu lưu trên trình duyệt này</span>
   </div>
 
   <!-- =========================================================
@@ -28,14 +28,10 @@
       </div>
 
       <div class="header-controls">
-        <!-- Bộ chọn vai trò: bấm để chuyển ngay giao diện -->
-        <nav class="role-switcher" aria-label="Chọn vai trò sử dụng">
-          <button type="button" class="role-btn active" data-role="admin">Quản lý chi nhánh</button>
-          <button type="button" class="role-btn" data-role="teacher">Giáo viên</button>
-          <button type="button" class="role-btn" data-role="student">Học sinh</button>
-          <button type="button" class="role-btn" data-role="parent">Phụ huynh</button>
-        </nav>
-        <button type="button" class="btn btn-outline btn-sm" id="btn-open-backup" title="Sao lưu, khôi phục dữ liệu hoặc đặt lại dữ liệu mẫu">Sao lưu / Dữ liệu</button>
+        <!-- Thông tin người đang đăng nhập -->
+        <div class="user-box" id="user-box"></div>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-open-backup" title="Sao lưu, khôi phục hoặc xóa dữ liệu">Sao lưu / Dữ liệu</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-logout">Đăng xuất</button>
       </div>
     </div>
   </header>
@@ -76,6 +72,18 @@
     </div>
   </div>
 
+  <!-- Cửa sổ tập trung (làm bài, xem học liệu, chấm bài) -->
+  <div class="focus-overlay hidden" id="focus-overlay" role="dialog" aria-modal="true" aria-labelledby="focus-title">
+    <div class="focus-header">
+      <h2 class="focus-title" id="focus-title"></h2>
+      <button type="button" class="btn btn-outline btn-sm" id="focus-close">Đóng ✕</button>
+    </div>
+    <div class="focus-body" id="focus-body"></div>
+  </div>
+
+  <!-- Màn hình đăng nhập -->
+  <div class="login-screen hidden" id="login-screen"></div>
+
   <!-- Thông báo nổi ngắn khi thao tác (Toast) -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
@@ -84,8 +92,11 @@
        ========================================================= -->
   <script src="js/data.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/learning-core.js"></script>
+  <script src="js/learning-ui.js"></script>
   <script src="js/views/admin.js"></script>
   <script src="js/views/teacher.js"></script>
+  <script src="js/views/teacher-learning.js"></script>
   <script src="js/views/student.js"></script>
   <script src="js/views/parent.js"></script>
   <script src="js/app.js"></script>

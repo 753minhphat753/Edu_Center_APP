@@ -6,9 +6,9 @@
    ============================================================================ */
 
 (function () {
-  var DATA_KEY = "CLP_TRUNGNAM_DATA_V2";
-  var UI_KEY = "CLP_TRUNGNAM_UI_V2";
-  var DB_NAME = "CLP_FILES_DB_V1";
+  var DATA_KEY = "CLP_TRUNGNAM_DATA_V3";
+  var UI_KEY = "CLP_TRUNGNAM_UI_V3";
+  var DB_NAME = "CLP_FILES_DB_V2";
   var DB_VERSION = 1;
   var STORE_NAME = "files";
 
@@ -456,53 +456,246 @@
     });
   }
 
-  // Gắn preview tệp thật vào container HTML bên trong Modal
-  function mountFilePreview(targetEl, fileId, dataRef, escFn) {
+  // ---------------------------------------------------------------------------
+  // THƯ VIỆN NGOÀI (tải khi cần, cần Internet): xem Word & đọc chữ từ .docx
+  // ---------------------------------------------------------------------------
+  var LIBS = {
+    jszip: "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+    docxPreview: "https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js",
+    mammoth: "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",
+    pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+    pdfjsWorker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"
+  };
+  var scriptPromises = {};
+
+  function loadScript(url) {
+    if (scriptPromises[url]) return scriptPromises[url];
+    scriptPromises[url] = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = url;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        delete scriptPromises[url];
+        reject(new Error("Không tải được thư viện (kiểm tra kết nối Internet)."));
+      };
+      document.head.appendChild(s);
+    });
+    return scriptPromises[url];
+  }
+
+  function ensureDocxPreview() {
+    if (window.docx && window.docx.renderAsync) return Promise.resolve(window.docx);
+    return loadScript(LIBS.jszip)
+      .then(function () { return loadScript(LIBS.docxPreview); })
+      .then(function () { return window.docx; });
+  }
+
+  function ensurePdfJs() {
+    if (window.pdfjsLib && window.pdfjsLib.getDocument) return Promise.resolve(window.pdfjsLib);
+    return loadScript(LIBS.pdfjs).then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfjsWorker;
+      return window.pdfjsLib;
+    });
+  }
+
+  // Điện thoại / máy tính bảng: trình duyệt thường không hiển thị PDF nhúng,
+  // nên dựng từng trang PDF thành ảnh bằng PDF.js.
+  function preferPdfJs() {
+    try {
+      return window.matchMedia("(max-width: 900px)").matches || window.matchMedia("(pointer: coarse)").matches;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function renderPdfPages(blob, box) {
+    return ensurePdfJs().then(function (pdfjs) {
+      return blob.arrayBuffer().then(function (buf) {
+        return pdfjs.getDocument({ data: buf }).promise;
+      });
+    }).then(function (pdf) {
+      box.innerHTML = "";
+      var width = Math.max(280, box.clientWidth - 16);
+      var ratio = Math.min(window.devicePixelRatio || 1, 2);
+      var chain = Promise.resolve();
+      for (var n = 1; n <= pdf.numPages; n++) {
+        (function (pageNo) {
+          chain = chain.then(function () {
+            return pdf.getPage(pageNo).then(function (page) {
+              var base = page.getViewport({ scale: 1 });
+              var scale = width / base.width;
+              var vp = page.getViewport({ scale: scale * ratio });
+              var canvas = document.createElement("canvas");
+              canvas.className = "pdf-page";
+              canvas.width = Math.floor(vp.width);
+              canvas.height = Math.floor(vp.height);
+              canvas.style.width = Math.floor(vp.width / ratio) + "px";
+              box.appendChild(canvas);
+              return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+            });
+          });
+        })(n);
+      }
+      return chain;
+    });
+  }
+
+  // Đọc chữ thô từ tệp .docx (dùng cho "Tạo bài tập từ văn bản")
+  function extractDocxText(file) {
+    return loadScript(LIBS.mammoth).then(function () {
+      return readFileAsArrayBuffer(file);
+    }).then(function (buffer) {
+      return window.mammoth.extractRawText({ arrayBuffer: buffer });
+    }).then(function (res) {
+      return (res && res.value) || "";
+    });
+  }
+
+  // Nén ảnh chụp bài làm trước khi lưu (giảm dung lượng, vẫn đọc rõ chữ)
+  function compressImage(file, maxDim, quality) {
+    maxDim = maxDim || 1600;
+    quality = quality || 0.82;
+    if (!file || !/^image\/(jpeg|png|webp|heic|heif)/i.test(file.type || "")) {
+      return Promise.resolve(file);
+    }
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth;
+        var h = img.naturalHeight;
+        var scale = Math.min(1, maxDim / Math.max(w, h));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          var baseName = (file.name || "anh").replace(/\.[^.]+$/, "");
+          try {
+            resolve(new File([blob], baseName + ".jpg", { type: "image/jpeg" }));
+          } catch (e) {
+            blob.name = baseName + ".jpg";
+            resolve(blob);
+          }
+        }, "image/jpeg", quality);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  }
+
+  function fileKind(name, type) {
+    var lower = (name || "").toLowerCase();
+    type = type || guessMimeType(name);
+    if (type.indexOf("image/") === 0) return "image";
+    if (type === "application/pdf" || lower.endsWith(".pdf")) return "pdf";
+    if (lower.endsWith(".docx")) return "docx";
+    if (lower.endsWith(".doc")) return "doc";
+    if (type.indexOf("text/") === 0) return "text";
+    return "other";
+  }
+
+  // Gắn trình xem tệp thật vào một vùng HTML.
+  // options.toolbar (mặc định true): hiện thanh tên tệp + nút Tải xuống + Toàn màn hình
+  function mountFilePreview(targetEl, fileId, dataRef, escFn, options) {
     if (!targetEl || !fileId) return;
-    targetEl.innerHTML = "<div class='file-preview-loading'>Đang tải xem trước tệp...</div>";
+    options = options || {};
+    escFn = escFn || function (s) { return String(s || ""); };
+    targetEl.innerHTML = "<div class='file-preview-loading'>Đang mở tệp...</div>";
     getFile(fileId, dataRef).then(function (rec) {
       if (!rec) {
-        targetEl.innerHTML = "<div class='file-preview-note'>Không tìm thấy dữ liệu tệp trong trình duyệt (có thể chưa được sao lưu kèm từ máy khác).</div>";
+        targetEl.innerHTML = "<div class='file-preview-note'>Không tìm thấy dữ liệu tệp trong trình duyệt này (tệp có thể được tải lên từ máy khác).</div>";
         return;
       }
-      var type = rec.type || guessMimeType(rec.name);
+      var kind = fileKind(rec.name, rec.type);
       var url = registerObjectUrl(rec.blob);
-      var infoBar =
+      var toolbar = options.toolbar === false ? "" :
         "<div class='file-attached-bar'>" +
-          "<div><strong>" + escFn(rec.name) + "</strong> <span class='badge badge-gray'>" + formatBytes(rec.size) + "</span></div>" +
-          "<button type='button' class='btn btn-primary btn-sm' data-preview-dl>Tải xuống tệp</button>" +
+          "<div class='file-attached-name'><strong>" + escFn(rec.name) + "</strong> <span class='badge badge-gray'>" + formatBytes(rec.size) + "</span></div>" +
+          "<div class='file-attached-actions'>" +
+            (kind === "pdf" ? "<button type='button' class='btn btn-outline btn-sm' data-preview-open>Mở tab mới</button>" : "") +
+            "<button type='button' class='btn btn-outline btn-sm' data-preview-full>Toàn màn hình</button>" +
+            "<button type='button' class='btn btn-primary btn-sm' data-preview-dl>Tải xuống</button>" +
+          "</div>" +
         "</div>";
 
       var viewer = "";
-      if (type.indexOf("image/") === 0) {
-        viewer = "<div class='file-preview-media'><img src='" + url + "' alt='" + escFn(rec.name) + "' /></div>";
-      } else if (type === "application/pdf") {
-        viewer = "<iframe class='file-preview-pdf' src='" + url + "' title='" + escFn(rec.name) + "'></iframe>";
-      } else if (type.indexOf("audio/") === 0) {
-        viewer = "<audio controls style='width:100%; margin-top:10px;' src='" + url + "'></audio>";
-      } else if (type.indexOf("video/") === 0) {
-        viewer = "<video controls style='width:100%; max-height:420px; margin-top:10px; border-radius:6px;' src='" + url + "'></video>";
-      } else if (type.indexOf("text/") === 0 || type === "application/json") {
-        viewer = "<pre class='file-preview-text'>Đang đọc nội dung văn bản...</pre>";
+      if (kind === "image") {
+        viewer = "<div class='file-viewer file-viewer-image'><img src='" + url + "' alt='" + escFn(rec.name) + "' /></div>";
+      } else if (kind === "pdf" && preferPdfJs()) {
+        viewer = "<div class='file-viewer file-viewer-pdfjs'><div class='file-preview-loading'>Đang dựng trang PDF...</div></div>";
+      } else if (kind === "pdf") {
+        viewer = "<div class='file-viewer'><iframe class='file-viewer-frame' src='" + url + "#view=FitH' title='" + escFn(rec.name) + "'></iframe></div>";
+      } else if (kind === "docx") {
+        viewer = "<div class='file-viewer file-viewer-docx'><div class='file-preview-loading'>Đang dựng trang Word...</div></div>";
+      } else if (kind === "text") {
+        viewer = "<div class='file-viewer'><pre class='file-preview-text'>Đang đọc nội dung...</pre></div>";
       } else {
-        viewer = "<div class='file-preview-note'>Định dạng tệp văn phòng (<strong>" + escFn(rec.name) + "</strong>) — trình duyệt không đọc trực tiếp tệp nhị phân Office khi chạy offline; bấm <strong>Tải xuống tệp</strong> để mở bằng Word / PowerPoint, hoặc xuất bài giảng dạng <strong>PDF / Ảnh</strong> để học sinh xem trực tiếp ngay trên web.</div>";
+        viewer = "<div class='file-preview-note'>Không xem trực tiếp được định dạng này" +
+          (kind === "doc" ? " (Word đời cũ .doc — hãy lưu lại thành <strong>.docx</strong> hoặc <strong>PDF</strong> để xem trên web)" : "") +
+          ". Bấm <strong>Tải xuống</strong> để mở bằng phần mềm trên máy.</div>";
       }
 
-      targetEl.innerHTML = infoBar + viewer;
+      targetEl.innerHTML = toolbar + viewer;
+
       var dlBtn = targetEl.querySelector("[data-preview-dl]");
-      if (dlBtn) {
-        dlBtn.addEventListener("click", function () {
-          triggerDownload(rec.blob, rec.name);
+      if (dlBtn) dlBtn.addEventListener("click", function () { triggerDownload(rec.blob, rec.name); });
+      var openBtn = targetEl.querySelector("[data-preview-open]");
+      if (openBtn) openBtn.addEventListener("click", function () { window.open(url, "_blank"); });
+      var fullBtn = targetEl.querySelector("[data-preview-full]");
+      if (fullBtn) {
+        fullBtn.addEventListener("click", function () {
+          var v = targetEl.querySelector(".file-viewer") || targetEl;
+          if (document.fullscreenElement) {
+            document.exitFullscreen();
+          } else if (v.requestFullscreen) {
+            v.requestFullscreen().catch(function () {});
+          } else if (v.webkitRequestFullscreen) {
+            v.webkitRequestFullscreen();
+          }
         });
       }
 
-      if (type.indexOf("text/") === 0 || type === "application/json") {
+      if (kind === "text") {
         var pre = targetEl.querySelector(".file-preview-text");
         var txtReader = new FileReader();
-        txtReader.onload = function () {
-          if (pre) pre.textContent = txtReader.result;
-        };
+        txtReader.onload = function () { if (pre) pre.textContent = txtReader.result; };
         txtReader.readAsText(rec.blob, "utf-8");
+      }
+
+      var pdfBox = targetEl.querySelector(".file-viewer-pdfjs");
+      if (pdfBox) {
+        renderPdfPages(rec.blob, pdfBox).catch(function () {
+          pdfBox.innerHTML = "<div class='file-preview-note'>Không dựng được trang PDF trên thiết bị này (cần Internet để tải trình xem). Bấm <strong>Mở tab mới</strong> hoặc <strong>Tải xuống</strong> để xem.</div>";
+        });
+      }
+
+      if (kind === "docx") {
+        var box = targetEl.querySelector(".file-viewer-docx");
+        ensureDocxPreview().then(function (docxLib) {
+          box.innerHTML = "";
+          return docxLib.renderAsync(rec.blob, box, null, {
+            className: "docx",
+            inWrapper: true,
+            ignoreWidth: false,
+            breakPages: true,
+            experimental: true
+          });
+        }).catch(function () {
+          box.innerHTML = "<div class='file-preview-note'>Không dựng được trang Word (cần Internet để tải trình xem, hoặc tệp có định dạng đặc biệt). Bấm <strong>Tải xuống</strong> để mở bằng Word.</div>";
+        });
       }
     });
   }
@@ -524,6 +717,10 @@
     importFullBackup: importFullBackup,
     resetAllStorage: resetAllStorage,
     mountFilePreview: mountFilePreview,
+    fileKind: fileKind,
+    compressImage: compressImage,
+    extractDocxText: extractDocxText,
+    ensureDocxPreview: ensureDocxPreview,
     revokeActiveUrls: revokeActiveUrls
   };
 })();

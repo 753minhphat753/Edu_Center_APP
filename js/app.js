@@ -17,6 +17,12 @@
     if (!Array.isArray(merged.subjects) || !merged.subjects.length) {
       merged.subjects = defaultData.subjects.slice();
     }
+    if (!Array.isArray(merged.accounts) || !merged.accounts.length) {
+      merged.accounts = defaultData.accounts.slice();
+    }
+    ["materials", "assignments", "studentSubmissions", "teacherNotes", "parentFeedbacks", "announcements", "students", "parents", "classes", "teachers"].forEach(function (k) {
+      if (!Array.isArray(merged[k])) merged[k] = (defaultData[k] || []).slice();
+    });
     if (!Array.isArray(merged.studentAttendance)) {
       merged.studentAttendance = defaultData.studentAttendance.slice();
     }
@@ -77,7 +83,7 @@
       items: [
         { id: "materials", label: "Học liệu", shortLabel: "Học liệu", icon: "book" },
         { id: "assignments", label: "Bài tập", shortLabel: "Bài tập", icon: "check" },
-        { id: "results", label: "Kết quả & nhận xét", shortLabel: "Kết quả", icon: "edit" },
+        { id: "results", label: "Kết quả & Nhận xét", shortLabel: "Nhận xét", icon: "edit" },
         { id: "my-classes", label: "Lớp dạy & Học sinh", shortLabel: "Lớp dạy", icon: "users" },
         { id: "my-attendance", label: "Chấm công của tôi", shortLabel: "Chấm công", icon: "clock" }
       ]
@@ -86,9 +92,7 @@
       roleTitle: "Học sinh",
       items: [
         { id: "lessons", label: "Bài học & Review", shortLabel: "Bài học", icon: "book" },
-        { id: "homework", label: "Bài tập được giao", shortLabel: "Bài tập", icon: "check" },
-        { id: "practice", label: "Luyện tập thêm", shortLabel: "Luyện tập", icon: "edit" },
-        { id: "progress", label: "Tiến độ", shortLabel: "Tiến độ", icon: "chart" }
+        { id: "homework", label: "Bài tập", shortLabel: "Bài tập", icon: "check" }
       ]
     },
     parent: {
@@ -107,19 +111,22 @@
     return n < 10 ? "0" + n : String(n);
   }
 
-  var initialRole = (savedUi && MENU_CONFIG[savedUi.role]) ? savedUi.role : "teacher";
+  // Phiên đăng nhập demo (lưu trên trình duyệt). Vai trò Phụ huynh tạm ẩn trong đợt này.
+  var savedSession = (savedUi && savedUi.session && MENU_CONFIG[savedUi.session.role]) ? savedUi.session : null;
+  var initialRole = savedSession ? savedSession.role : "teacher";
   var initialScreen = MENU_CONFIG[initialRole].items[0].id;
-  if (savedUi && savedUi.screen && MENU_CONFIG[initialRole].items.some(function (it) { return it.id === savedUi.screen; })) {
+  if (savedSession && savedUi.screen && MENU_CONFIG[initialRole].items.some(function (it) { return it.id === savedUi.screen; })) {
     initialScreen = savedUi.screen;
   }
 
   var CLP = {
     data: sessionData,
     state: {
+      session: savedSession,
       role: initialRole,
       screen: initialScreen,
-      teacherId: (savedUi && savedUi.teacherId) || sessionData.demoUsers.teacherId || sessionData.teachers[0].id,
-      studentId: (savedUi && savedUi.studentId) || sessionData.demoUsers.studentId || sessionData.students[0].id,
+      teacherId: (savedSession && savedSession.role === "teacher" && savedSession.refId) || sessionData.demoUsers.teacherId || (sessionData.teachers[0] && sessionData.teachers[0].id),
+      studentId: (savedSession && savedSession.role === "student" && savedSession.refId) || sessionData.demoUsers.studentId || (sessionData.students[0] && sessionData.students[0].id),
       adminBranchId: (savedUi && savedUi.adminBranchId) || sessionData.demoUsers.branchId || sessionData.branches[0].id,
       adminSelectedClassId: null,
       adminAccountFilter: "all",
@@ -145,6 +152,7 @@
       if (!storage) return;
       storage.saveData(this.data);
       storage.saveUiState({
+        session: this.state.session,
         role: this.state.role,
         screen: this.state.screen,
         teacherId: this.state.teacherId,
@@ -675,6 +683,16 @@
     },
 
     renderAll: function () {
+      var loginEl = document.getElementById("login-screen");
+      if (!this.state.session) {
+        document.body.classList.add("is-logged-out");
+        loginEl.classList.remove("hidden");
+        this.renderLogin();
+        return;
+      }
+      document.body.classList.remove("is-logged-out");
+      loginEl.classList.add("hidden");
+      loginEl.innerHTML = "";
       this.renderHeader();
       this.renderNavigation();
       this.renderCurrent();
@@ -711,12 +729,17 @@
       var centerLabel = document.getElementById("center-name-label");
       if (centerLabel) {
         var activeTeacher = this.getActiveTeacher();
-        centerLabel.textContent = "Nền tảng Active Learning • Khối Lớp 6 • GV: " + (activeTeacher ? activeTeacher.name : "Đặng Minh Phát");
+        centerLabel.textContent = "Nền tảng học tập • Khối Lớp 6 • GV: " + (activeTeacher ? activeTeacher.name : "");
       }
-      var currentRole = this.state.role;
-      document.querySelectorAll(".role-btn").forEach(function (btn) {
-        btn.classList.toggle("active", btn.getAttribute("data-role") === currentRole);
-      });
+      var sess = this.state.session;
+      var userBox = document.getElementById("user-box");
+      if (userBox && sess) {
+        userBox.innerHTML =
+          "<span class='user-box-role'>" + this.esc(MENU_CONFIG[sess.role].roleTitle) + "</span>" +
+          "<span class='user-box-name'>" + this.esc(sess.displayName || sess.username) + "</span>";
+      }
+      var backupBtn = document.getElementById("btn-open-backup");
+      if (backupBtn) backupBtn.classList.toggle("hidden", !sess || sess.role === "student");
     },
 
     renderNavigation: function () {
@@ -802,7 +825,7 @@
     },
 
     openModal: function (title, bodyHtml) {
-      if (storage) storage.revokeActiveUrls();
+      if (storage && !this.isFocusOpen()) storage.revokeActiveUrls();
       var backdrop = document.getElementById("modal-backdrop");
       document.getElementById("modal-title").textContent = title;
       document.getElementById("modal-body").innerHTML = bodyHtml;
@@ -810,7 +833,7 @@
     },
 
     closeModal: function () {
-      if (storage) storage.revokeActiveUrls();
+      if (storage && !this.isFocusOpen()) storage.revokeActiveUrls();
       document.getElementById("modal-backdrop").classList.add("hidden");
       document.getElementById("modal-body").innerHTML = "";
     },
@@ -823,6 +846,135 @@
       toastTimer = setTimeout(function () {
         toast.classList.add("hidden");
       }, 3000);
+    },
+
+    /* ------------------------------------------------------------------------
+       ĐĂNG NHẬP DEMO (3 tài khoản: Quản lý / Giáo viên / Học sinh)
+       ------------------------------------------------------------------------ */
+    renderLogin: function () {
+      var el = document.getElementById("login-screen");
+      var accounts = this.data.accounts || [];
+      var roleIcons = { admin: "QL", teacher: "GV", student: "HS" };
+      var quick = accounts.map(function (a) {
+        var cfg = MENU_CONFIG[a.role];
+        if (!cfg) return "";
+        return "<button type='button' class='login-quick' data-quick-user='" + CLP.esc(a.username) + "'>" +
+          "<span class='login-quick-icon'>" + roleIcons[a.role] + "</span>" +
+          "<span class='login-quick-text'><strong>" + CLP.esc(cfg.roleTitle) + "</strong><small>" + CLP.esc(a.displayName || a.username) + "</small></span>" +
+        "</button>";
+      }).join("");
+      el.innerHTML =
+        "<div class='login-card'>" +
+          "<div class='login-brand'><div class='brand-mark'>TN</div><div>" +
+            "<div class='login-title'>" + this.esc(this.data.center.name) + "</div>" +
+            "<div class='login-sub'>Đăng nhập để tiếp tục</div>" +
+          "</div></div>" +
+          "<form id='login-form' autocomplete='off'>" +
+            "<div class='form-group'><label class='form-label' for='login-user'>Tên đăng nhập</label>" +
+              "<input class='form-control' id='login-user' required /></div>" +
+            "<div class='form-group'><label class='form-label' for='login-pass'>Mật khẩu</label>" +
+              "<input class='form-control' id='login-pass' type='password' required /></div>" +
+            "<div class='login-error hidden' id='login-error'>Sai tên đăng nhập hoặc mật khẩu.</div>" +
+            "<button type='submit' class='btn btn-primary login-submit'>Đăng nhập</button>" +
+          "</form>" +
+          "<div class='login-divider'><span>Chọn nhanh tài khoản demo</span></div>" +
+          "<div class='login-quick-list'>" + quick + "</div>" +
+          "<p class='login-note'>Bản demo: dữ liệu chỉ lưu trên trình duyệt của máy này. Tài khoản và mật khẩu demo nằm trong <code>js/data.js</code> (mục accounts) và README.</p>" +
+        "</div>";
+
+      document.getElementById("login-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var u = document.getElementById("login-user").value.trim().toLowerCase();
+        var p = document.getElementById("login-pass").value;
+        if (!CLP.login(u, p)) {
+          document.getElementById("login-error").classList.remove("hidden");
+        }
+      });
+      el.querySelectorAll("[data-quick-user]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.getElementById("login-user").value = btn.getAttribute("data-quick-user");
+          document.getElementById("login-pass").focus();
+        });
+      });
+      setTimeout(function () {
+        var inp = document.getElementById("login-user");
+        if (inp) inp.focus();
+      }, 30);
+    },
+
+    login: function (username, password) {
+      var acc = (this.data.accounts || []).find(function (a) {
+        return a.username.toLowerCase() === username && a.password === password;
+      });
+      if (!acc || !MENU_CONFIG[acc.role]) return false;
+      this.state.session = { username: acc.username, role: acc.role, refId: acc.refId, displayName: acc.displayName };
+      if (acc.role === "teacher") this.state.teacherId = acc.refId;
+      if (acc.role === "student") this.state.studentId = acc.refId;
+      if (acc.role === "admin") this.state.adminBranchId = acc.refId;
+      this.state.role = acc.role;
+      this.state.screen = MENU_CONFIG[acc.role].items[0].id;
+      this.save();
+      this.renderAll();
+      this.showToast("Xin chào " + (acc.displayName || acc.username) + "!");
+      return true;
+    },
+
+    logout: function () {
+      this.closeFocus(true);
+      this.closeModal();
+      this.state.session = null;
+      this.save();
+      this.renderAll();
+    },
+
+    /* ------------------------------------------------------------------------
+       CỬA SỔ TẬP TRUNG (toàn màn hình): làm bài, xem học liệu, chấm bài
+       ------------------------------------------------------------------------ */
+    isFocusOpen: function () {
+      var el = document.getElementById("focus-overlay");
+      return Boolean(el && !el.classList.contains("hidden"));
+    },
+
+    openFocus: function (title, bodyHtml, opts) {
+      if (storage) storage.revokeActiveUrls();
+      var el = document.getElementById("focus-overlay");
+      document.getElementById("focus-title").textContent = title;
+      var body = document.getElementById("focus-body");
+      body.innerHTML = bodyHtml;
+      body.scrollTop = 0;
+      // Trình xem PDF nhúng hay "giành" focus và kéo trang xuống khi tải xong:
+      // giữ cửa sổ ở đầu trang trong vài giây đầu nếu người dùng chưa tự cuộn.
+      var guard = { until: Date.now() + 3000, user: false };
+      var markUser = function () { guard.user = true; };
+      body.onwheel = markUser;
+      body.ontouchstart = markUser;
+      body.onmousedown = markUser;
+      body.onkeydown = markUser;
+      body.onscroll = function () {
+        if (!guard.user && Date.now() < guard.until && body.scrollTop !== 0) body.scrollTop = 0;
+      };
+      el.classList.remove("hidden");
+      document.body.classList.add("focus-open");
+      this._focusOpts = opts || {};
+      return body;
+    },
+
+    closeFocus: function (force) {
+      if (!this.isFocusOpen()) return;
+      var opts = this._focusOpts || {};
+      if (!force && typeof opts.confirmClose === "function") {
+        var msg = opts.confirmClose();
+        if (msg && !window.confirm(msg)) return;
+      }
+      if (document.fullscreenElement) {
+        try { document.exitFullscreen(); } catch (e) {}
+      }
+      if (storage) storage.revokeActiveUrls();
+      document.getElementById("focus-overlay").classList.add("hidden");
+      document.getElementById("focus-body").innerHTML = "";
+      document.body.classList.remove("focus-open");
+      this._focusOpts = null;
+      if (typeof opts.onClose === "function") opts.onClose();
     },
 
     openBackupModal: function () {
@@ -849,9 +1001,9 @@
             "<input type='file' id='input-import-backup' accept='.json,application/json' class='form-control' />" +
           "</div>" +
           "<div class='quiz-question' style='border-color:#fecaca; background:#fef2f2;'>" +
-            "<div class='quiz-q-title' style='color:#991b1b;'>3. Đặt lại về dữ liệu mẫu ban đầu</div>" +
-            "<p style='font-size:13px; color:#7f1d1d; margin-bottom:10px;'>Xóa toàn bộ dữ liệu và tệp đã tải lên trong trình duyệt để quay về bản mẫu gốc.</p>" +
-            "<button type='button' class='btn btn-danger btn-sm' id='btn-reset-demo'>Khôi phục dữ liệu mẫu</button>" +
+            "<div class='quiz-q-title' style='color:#991b1b;'>3. Xóa toàn bộ dữ liệu</div>" +
+            "<p style='font-size:13px; color:#7f1d1d; margin-bottom:10px;'>Xóa mọi học liệu, bài tập, bài nộp, nhận xét và tệp đã tải lên trong trình duyệt này (nên xuất sao lưu trước).</p>" +
+            "<button type='button' class='btn btn-danger btn-sm' id='btn-reset-demo'>Xóa toàn bộ dữ liệu</button>" +
           "</div>" +
           "<div class='form-actions'>" +
             "<button type='button' class='btn btn-outline' onclick='window.CLP.closeModal()'>Đóng</button>" +
@@ -883,12 +1035,14 @@
       });
 
       document.getElementById("btn-reset-demo").addEventListener("click", function () {
-        if (!window.confirm("Bạn có chắc muốn xóa mọi dữ liệu đang lưu trên trình duyệt và quay về dữ liệu mẫu ban đầu?")) {
+        if (!window.confirm("Bạn có chắc muốn XÓA TOÀN BỘ dữ liệu và tệp đã tải lên trong trình duyệt này? Thao tác không thể hoàn tác.")) {
           return;
         }
         var fresh = JSON.parse(JSON.stringify(window.DEMO_DATA));
         var done = function () {
+          var keepSession = CLP.state.session;
           CLP.data = fresh;
+          CLP.state.session = keepSession;
           CLP.state.teacherId = fresh.demoUsers.teacherId;
           CLP.state.studentId = fresh.demoUsers.studentId;
           CLP.state.adminBranchId = fresh.demoUsers.branchId;
@@ -900,7 +1054,7 @@
           CLP.save();
           CLP.closeModal();
           CLP.renderAll();
-          CLP.showToast("Đã khôi phục về dữ liệu mẫu ban đầu.");
+          CLP.showToast("Đã xóa toàn bộ dữ liệu.");
         };
         if (storage) storage.resetAllStorage().then(done);
         else done();
@@ -911,11 +1065,13 @@
   window.CLP = CLP;
 
   document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".role-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        CLP.switchRole(btn.getAttribute("data-role"));
+    var logoutBtn = document.getElementById("btn-logout");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", function () {
+        if (window.confirm("Đăng xuất khỏi tài khoản hiện tại?")) CLP.logout();
       });
-    });
+    }
+    document.getElementById("focus-close").addEventListener("click", function () { CLP.closeFocus(); });
 
     var backupBtn = document.getElementById("btn-open-backup");
     if (backupBtn) {
@@ -938,7 +1094,14 @@
       if (e.target === modalBackdrop) CLP.closeModal();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") CLP.closeModal();
+      if (e.key !== "Escape") return;
+      if (!document.getElementById("modal-backdrop").classList.contains("hidden")) {
+        CLP.closeModal();
+      } else if (document.fullscreenElement) {
+        return;
+      } else if (CLP.isFocusOpen()) {
+        CLP.closeFocus();
+      }
     });
 
     CLP.renderAll();
