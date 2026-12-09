@@ -1,0 +1,10 @@
+# Thư mục làm việc của Claude Code (worktree tạm)
+.claude/
+
+# Tài liệu tham khảo (đề, lý thuyết) - không đưa lên Git/Vercel
+docs/
+
+# Linh tinh
+node_modules/
+.DS_Store
+Thumbs.db
