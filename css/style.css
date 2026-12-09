@@ -1886,3 +1886,12 @@ body.focus-open { overflow: hidden; }
 .paper-tabs { margin: 0 0 8px; }
 .paper-tabs .file-chip.active { border-color: var(--color-primary); background: var(--color-primary-soft); }
 @media (max-width: 1024px) { .runner-split.runner-paper-only { grid-template-columns: 1fr; } }
+
+/* Trợ lý AI gợi ý */
+.ai-tutor { margin-top: 16px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.ai-log { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.ai-msg { padding: 8px 10px; border-radius: 8px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; max-width: 90%; }
+.ai-user { align-self: flex-end; background: #dbeafe; }
+.ai-bot { align-self: flex-start; background: #fff; border: 1px solid #e2e8f0; }
+.ai-form { display: flex; gap: 8px; }
+.ai-form input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }

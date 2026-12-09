@@ -224,6 +224,7 @@
 
     mountPaper(body, paper);
     if (opts.preview) return;
+    if (window.CLP_AI && questions.length) CLP_AI.mount(body.querySelector(".runner-sheet"), ass);
 
     function updateProgress() {
       var autoQs = questions.filter(function (q) { return q.kind !== "essay"; });
