@@ -100,13 +100,13 @@
   /* --------------------------------------------------------------------------
      KHỐI CÂU HỎI (dùng cho làm bài & xem lại)
      -------------------------------------------------------------------------- */
-  function questionBlockHtml(q, idx, value, mode, detail) {
+  function questionBlockHtml(q, idx, value, mode, detail, label) {
     // mode: "answer" (đang làm) | "review" (xem lại có/không có đáp án) | "key" (GV xem đáp án)
     var showKey = mode === "key" || (mode === "review" && detail && detail.showKey);
     var head =
       "<div class='q-head'>" +
-        "<span class='q-num'>Câu " + (idx + 1) + "</span>" +
-        "<span class='badge badge-gray'>" + L.KIND_LABELS[q.kind] + "</span>" +
+        "<span class='q-num'>" + esc(label || ("Câu " + (idx + 1))) + "</span>" +
+        (q.written ? "" : "<span class='badge badge-gray'>" + L.KIND_LABELS[q.kind] + "</span>") +
         "<span class='q-points'>" + (Number(q.points) || 0) + " điểm</span>" +
         (detail && detail.correct === true ? "<span class='badge badge-success'>Đúng</span>" : "") +
         (detail && detail.correct === false ? "<span class='badge badge-danger'>Sai</span>" : "") +
@@ -142,7 +142,7 @@
         bodyHtml += "<div class='q-key'>Đáp án: <strong>" + esc(String(q.answer || "").split("|").join("  hoặc  ")) + "</strong></div>";
       }
     } else {
-      bodyHtml = "<div class='q-essay-note'>Làm bài ra giấy, chụp ảnh và đính kèm ở phần <strong>Nộp ảnh bài làm</strong>.</div>";
+      bodyHtml = "<div class='q-essay-note'>" + (q.written ? "Các câu trả lời ngắn và tự luận trong đề: làm" : "Làm") + " bài ra giấy, chụp ảnh và đính kèm ở phần <strong>Nộp ảnh bài làm</strong>.</div>";
       if (detail && typeof detail.essayPoints === "number") {
         bodyHtml += "<div class='q-key'>Giáo viên chấm: <strong>" + detail.essayPoints + " / " + (Number(q.points) || 0) + " điểm</strong></div>";
       }
@@ -155,6 +155,11 @@
       bodyHtml += "<div class='q-solution'><strong>Lời giải:</strong> " + L.formatMathText(q.solution) + "</div>";
     }
 
+    if (q.kind === "mcq" && !q.text && !(q.options || []).some(function (o) { return o && String(o).trim(); })) {
+      var badges = (detail && detail.correct === true ? "<span class='badge badge-success'>Đúng</span>" : "") +
+        (detail && detail.correct === false ? "<span class='badge badge-danger'>Sai</span>" : "");
+      return "<div class='q-block q-compact' id='q-block-" + idx + "'><span class='q-num'>" + esc(label || ("Câu " + (idx + 1))) + "</span>" + bodyHtml + badges + "</div>";
+    }
     return "<div class='q-block' id='q-block-" + idx + "'>" + head + text + bodyHtml + "</div>";
   }
 
@@ -175,7 +180,7 @@
     var hasPaper = paper.length > 0;
 
     var qHtml = questions.map(function (q, idx) {
-      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer");
+      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer", null, L.questionLabel(ass, idx));
     }).join("");
 
     var uploadHtml = upload ? (
@@ -224,7 +229,7 @@
 
     mountPaper(body, paper);
     if (opts.preview) return;
-    if (window.CLP_AI && questions.length) CLP_AI.mount(body.querySelector(".runner-sheet"), ass);
+    if (window.CLP_AI && ass.aiHint !== false && (hasPaper || ass.solutionFile || questions.length)) CLP_AI.mount(body.querySelector(".runner-sheet"), ass);
 
     function updateProgress() {
       var autoQs = questions.filter(function (q) { return q.kind !== "essay"; });
@@ -402,7 +407,7 @@
       }
       // Ẩn đúng/sai khi không được phép xem đáp án
       if (!showKey && q.kind !== "essay") detail.correct = null;
-      return questionBlockHtml(q, idx, (sub.answers || {})[idx], "review", detail);
+      return questionBlockHtml(q, idx, (sub.answers || {})[idx], "review", detail, L.questionLabel(ass, idx));
     }).join("");
   }
 

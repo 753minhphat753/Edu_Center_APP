@@ -543,7 +543,7 @@
 
   // Đổi HTML (từ mammoth) thành chữ thường: bảng -> mỗi hàng 1 dòng, các ô cách nhau bằng Tab;
   // chỉ số trên (3²) -> 3^2 để web hiển thị lại thành chỉ số trên.
-  function htmlToPlainText(html) {
+  function htmlToPlainText(html, images) {
     var doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
     var out = [];
     function inline(node) {
@@ -554,7 +554,10 @@
           var t = c.textContent.trim();
           if (t) s += /^[0-9a-zA-Z+\-−]+$/.test(t) ? "^" + t.replace(/−/g, "-") : "^{" + t + "}";
         } else if (c.nodeName === "BR") s += "\n";
-        else s += inline(c);
+        else if (c.nodeName === "IMG") {
+          var m = /^data:([^;]+);base64,(.*)$/.exec(c.getAttribute("src") || "");
+          if (images && m) { images.push({ mimeType: m[1], data: m[2] }); s += " [Hình " + images.length + "] "; }
+        } else s += inline(c);
       });
       return s;
     }
@@ -590,6 +593,29 @@
         if (txt.trim()) return txt;
         return window.mammoth.extractRawText({ arrayBuffer: buffer }).then(function (r) { return (r && r.value) || ""; });
       });
+    });
+  }
+
+  // Đọc file Word cho Trợ lý AI: chữ (giữ bảng, chỉ số trên) + các ảnh nhúng trong file.
+  // Trong chữ có đánh dấu [Hình 1], [Hình 2]... đúng chỗ ảnh xuất hiện.
+  function extractDocxForAI(file) {
+    return loadScript(LIBS.mammoth).then(function () {
+      return readFileAsArrayBuffer(file);
+    }).then(function (buffer) {
+      return window.mammoth.convertToHtml({ arrayBuffer: buffer });
+    }).then(function (res) {
+      var images = [];
+      var text = htmlToPlainText((res && res.value) || "", images);
+      return { text: text, images: images };
+    });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || "").replace(/^data:[^,]*,/, "")); };
+      r.onerror = function () { reject(r.error); };
+      r.readAsDataURL(blob);
     });
   }
 
@@ -762,6 +788,8 @@
     compressImage: compressImage,
     extractDocxText: extractDocxText,
     htmlToPlainText: htmlToPlainText,
+    extractDocxForAI: extractDocxForAI,
+    blobToBase64: blobToBase64,
     ensureDocxPreview: ensureDocxPreview,
     revokeActiveUrls: revokeActiveUrls
   };

@@ -406,11 +406,27 @@
     return stats;
   }
 
+  // Nhãn hiển thị của câu: trắc nghiệm đánh số theo đề (bắt đầu từ ass.mcqStart), phần viết tay riêng
+  function questionLabel(ass, idx) {
+    var qs = (ass && ass.questions) || [];
+    var q = qs[idx];
+    if (!q) return "Câu " + (idx + 1);
+    if (q.written) return "Phần viết tay";
+    if (q.kind === "mcq" && ass.mcqStart) {
+      var k = 0;
+      for (var i = 0; i < idx; i++) if (qs[i].kind === "mcq") k++;
+      return "Câu " + (Number(ass.mcqStart) + k);
+    }
+    return "Câu " + (idx + 1);
+  }
+
   function compositionLabel(ass) {
     var st = questionStats(ass);
     var parts = [];
+    var written = (ass.questions || []).some(function (q) { return q.written; });
     if (st.mcq) parts.push(st.mcq + " trắc nghiệm");
     if (st.short) parts.push(st.short + " trả lời ngắn");
+    if (written) { st.essay--; parts.push("phần viết tay"); }
     if (st.essay) parts.push(st.essay + " tự luận");
     return parts.join(" • ") || "Làm theo file đề";
   }
@@ -553,6 +569,7 @@
     checkShortAnswer: checkShortAnswer,
     questionStats: questionStats,
     compositionLabel: compositionLabel,
+    questionLabel: questionLabel,
     gradeAuto: gradeAuto,
     computeScore: computeScore,
     hasEssay: hasEssay,

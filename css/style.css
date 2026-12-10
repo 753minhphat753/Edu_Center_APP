@@ -1895,3 +1895,20 @@ body.focus-open { overflow: hidden; }
 .ai-bot { align-self: flex-start; background: #fff; border: 1px solid #e2e8f0; }
 .ai-form { display: flex; gap: 8px; }
 .ai-form input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+
+/* Phiếu trắc nghiệm gọn (học sinh) */
+.q-block.q-compact { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; }
+.q-block.q-compact .q-num { min-width: 64px; font-weight: 600; }
+.q-block.q-compact .q-opts { margin: 0; }
+
+/* Chọn đáp án trắc nghiệm (giáo viên) */
+.mcq-key-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin-top: 10px; }
+.mcq-key-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; }
+.mcq-key-row.is-missing { background: #fff7ed; }
+.mcq-key-num { min-width: 60px; font-weight: 600; font-size: 14px; }
+.mcq-key-opt { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cbd5e1; background: #fff; font-weight: 600; cursor: pointer; }
+.mcq-key-opt:hover { border-color: var(--color-primary); }
+.mcq-key-opt.selected { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.q-list:has(> .q-compact) { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.q-list:has(> .q-compact) > .q-block { margin: 0; }
+.q-list:has(> .q-compact) > .q-block:not(.q-compact) { grid-column: 1 / -1; }

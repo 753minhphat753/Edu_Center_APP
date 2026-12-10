@@ -37,21 +37,112 @@
     });
   }
 
-  function buildContext(ass, hintCount) {
-    var qs = ass.questions || [];
-    var lines = [], key = [];
-    qs.forEach(function (q, i) {
-      lines.push("Câu " + (i + 1) + " (" + (q.kind || "") + "): " + (q.text || ""));
-      if (q.kind === "mcq" && q.options) lines.push("  Phương án: " + JSON.stringify(q.options));
-      if (q.answer || q.solution) key.push("Câu " + (i + 1) + ": " + (q.answer || "") + (q.solution ? " — " + q.solution : ""));
+  /* ---------------- Đọc file đề + file đáp án cho AI ----------------
+     - PDF, ảnh: gửi nguyên file (Gemini tự đọc chữ, hình, công thức).
+     - Word: Gemini không đọc được .docx, nên lấy chữ + ảnh nhúng bên trong để gửi.
+     Đọc một lần mỗi lần mở bài, các lượt hỏi sau dùng lại. */
+  var MAX_FILE_CHARS = 13 * 1024 * 1024; // tổng dung lượng file gửi đi (base64), dưới giới hạn ~18MB của Worker
+  var AI_TYPES = /^(application\/pdf|image\/(png|jpeg|webp|heic|heif))$/i;
+
+  function mimeOf(meta, rec) {
+    var t = (rec && rec.type) || meta.fileType || meta.type || "";
+    var n = (meta.fileName || meta.name || "").toLowerCase();
+    if (!t || t === "application/octet-stream") {
+      if (/\.pdf$/.test(n)) t = "application/pdf";
+      else if (/\.jpe?g$/.test(n)) t = "image/jpeg";
+      else if (/\.png$/.test(n)) t = "image/png";
+      else if (/\.webp$/.test(n)) t = "image/webp";
+    }
+    return t;
+  }
+
+  function loadFilesForAI(metas, role) {
+    // role: "đề" | "đáp án"; trả về { texts:[], files:[], notes:[] }
+    var S = window.CLP_STORAGE;
+    var out = { texts: [], files: [], notes: [], chars: 0 };
+    var chain = Promise.resolve();
+    (metas || []).forEach(function (meta) {
+      if (!meta || !meta.fileId) return;
+      chain = chain.then(function () {
+        return S.getFile(meta.fileId, window.CLP && window.CLP.data);
+      }).then(function (rec) {
+        var name = meta.fileName || meta.name || rec && rec.name || "file";
+        if (!rec || !rec.blob) { out.notes.push("Không mở được file " + role + " \"" + name + "\"."); return; }
+        var mime = mimeOf(meta, rec);
+        if (/\.docx$/i.test(name)) {
+          return S.extractDocxForAI(rec.blob).then(function (r) {
+            out.texts.push("[Nội dung file " + role + " \"" + name + "\" (đọc từ Word, công thức dạng ảnh có thể bị thiếu)]\n" + r.text);
+            r.images.forEach(function (img, k) {
+              if (!AI_TYPES.test(img.mimeType)) return;
+              if (out.chars + img.data.length > MAX_FILE_CHARS) return;
+              out.chars += img.data.length;
+              out.files.push({ name: name + " – Hình " + (k + 1), mimeType: img.mimeType, data: img.data });
+            });
+          });
+        }
+        if (AI_TYPES.test(mime)) {
+          return S.blobToBase64(rec.blob).then(function (data) {
+            if (out.chars + data.length > MAX_FILE_CHARS) { out.notes.push("File " + role + " \"" + name + "\" quá lớn nên AI không đọc được."); return; }
+            out.chars += data.length;
+            out.files.push({ name: name, mimeType: mime, data: data });
+          });
+        }
+        out.notes.push("File " + role + " \"" + name + "\" có định dạng AI chưa đọc được (chỉ đọc PDF, ảnh, Word .docx).");
+      }).catch(function () {
+        out.notes.push("Không đọc được file " + role + " \"" + (meta.fileName || meta.name || "") + "\".");
+      });
     });
+    return chain.then(function () { return out; });
+  }
+
+  function buildBaseContext(ass) {
+    var L = window.CLP_LEARN || {};
+    var qs = ass.questions || [];
+    var sheet = [], key = [], legacy = [];
+    var mcqLabels = [];
+    qs.forEach(function (q, i) {
+      var label = L.questionLabel ? L.questionLabel(ass, i) : "Câu " + (i + 1);
+      if (q.kind === "mcq") {
+        mcqLabels.push(label);
+        if (q.answer) key.push(label + ": " + q.answer);
+        if (q.text) legacy.push(label + ": " + q.text + (q.options && q.options.length ? " | Phương án: " + q.options.join(" / ") : ""));
+      } else if (!q.written) {
+        legacy.push(label + " (" + q.kind + "): " + (q.text || ""));
+        if (q.answer || q.solution) key.push(label + ": " + (q.answer || "") + (q.solution ? " — " + q.solution : ""));
+      }
+    });
+    if (mcqLabels.length) sheet.push("Phiếu trắc nghiệm trên web: " + mcqLabels[0] + (mcqLabels.length > 1 ? " đến " + mcqLabels[mcqLabels.length - 1] : "") + ", mỗi câu chọn A/B/C/D.");
+    if (qs.some(function (q) { return q.written; })) sheet.push("Các câu trả lời ngắn và tự luận: học sinh làm ra giấy rồi chụp ảnh nộp.");
+    if (legacy.length) sheet.push(legacy.join("\n"));
     return {
       title: ass.title || "",
       description: ass.description || "",
-      questions: lines.join("\n"),
-      answerKey: key.join("\n"),
-      hintCount: hintCount
+      questions: sheet.join("\n"),
+      teacherKey: key.length ? "Đáp án trắc nghiệm giáo viên chọn trên web:\n" + key.join("\n") : "",
+      solutionText: ass.solutionText || ""
     };
+  }
+
+  function buildContext(ass) {
+    var L = window.CLP_LEARN || {};
+    var base = buildBaseContext(ass);
+    var papers = L.paperFiles ? L.paperFiles(ass) : (ass.files || []);
+    var keys = ass.solutionFile ? [ass.solutionFile] : [];
+    return loadFilesForAI(papers, "đề").then(function (p) {
+      return loadFilesForAI(keys, "đáp án").then(function (k) {
+        var keyText = [base.teacherKey, base.solutionText ? "Lời giải chung của giáo viên:\n" + base.solutionText : ""].concat(k.texts).filter(Boolean).join("\n\n");
+        return {
+          title: base.title,
+          description: base.description,
+          questions: base.questions,
+          paperText: p.texts.join("\n\n"),
+          paperNote: p.notes.concat(k.notes).join("\n"),
+          paperFiles: p.files,
+          keyFiles: k.files,
+          answerKey: keyText
+        };
+      });
+    });
   }
 
   /* Gắn khung chat vào cuối phiếu làm bài. container: phần tử .runner-sheet */
@@ -59,6 +150,7 @@
     if (!container || ass.aiHint === false) return;
     var history = [];
     var used = 0;
+    var ctxPromise = null; // đọc file một lần, dùng lại cho các lượt hỏi
     var box = document.createElement("div");
     box.className = "ai-tutor";
     box.innerHTML =
@@ -95,9 +187,16 @@
       var wait = add("bot", "Đang suy nghĩ...");
       send.disabled = true;
       history.push({ role: "user", text: text });
-      ask({
-        messages: history.slice(-20),
-        context: buildContext(ass, used)
+      if (!ctxPromise) {
+        wait.textContent = "Đang đọc đề và đáp án...";
+        ctxPromise = buildContext(ass).catch(function (e) { ctxPromise = null; throw e; });
+      }
+      ctxPromise.then(function (ctx) {
+        wait.textContent = "Đang suy nghĩ...";
+        return ask({
+          messages: history.slice(-20),
+          context: Object.assign({}, ctx, { hintCount: used })
+        });
       }).then(function (reply) {
         wait.textContent = reply || "(Không có phản hồi)";
         history.push({ role: "model", text: reply });

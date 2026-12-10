@@ -460,6 +460,20 @@
     var pendingSolution = null;
     var dirty = false;
 
+    // Phiếu trả lời mới: N câu trắc nghiệm A–D (đánh số từ mcqStart) + 1 mục "phần viết tay"
+    var oldMcqs = draft.questions.filter(function (q) { return q.kind === "mcq"; });
+    var oldWritten = draft.questions.filter(function (q) { return q.written; })[0] || null;
+    var legacyOthers = draft.questions.filter(function (q) { return q.kind !== "mcq" && !q.written; });
+    var sheet = {
+      count: oldMcqs.length,
+      start: Number(draft.mcqStart) || 1,
+      points: oldMcqs.length ? (Number(oldMcqs[0].points) || 0) : 0.25,
+      answers: oldMcqs.map(function (q) { return q.answer || ""; }),
+      hasWritten: Boolean(oldWritten),
+      writtenPoints: oldWritten ? (Number(oldWritten.points) || 0) : 7,
+      writtenTouched: Boolean(oldWritten)
+    };
+
     var html =
       "<div class='editor'>" +
         "<section class='editor-section'>" +
@@ -477,69 +491,48 @@
 
         "<section class='editor-section'>" +
           "<div class='editor-step'>2</div><div class='editor-content'>" +
-          "<h3 class='editor-title'>File đề</h3>" +
-          "<div class='form-group'>" +
+          "<h3 class='editor-title'>File đề & file đáp án</h3>" +
+          "<div class='form-group'><label class='form-label'>File đề (học sinh xem)</label>" +
             "<label class='file-drop-zone' id='ae-paper-drop'><input type='file' id='ae-paper' multiple accept='" + L.MATERIAL_ACCEPT + "' />" +
-              "<strong>Bấm để chọn file đề</strong> hoặc kéo thả vào đây<div class='muted'>PDF, Word hoặc Ảnh — chọn được nhiều tệp. PDF và ảnh hiển thị chuẩn nhất trên điện thoại.</div></label>" +
+              "<strong>Bấm để chọn file đề</strong> hoặc kéo thả vào đây<div class='muted'>PDF, Word hoặc Ảnh — chọn được nhiều tệp.</div></label>" +
             "<div class='pending-files' id='ae-paper-list'></div></div>" +
-          "<details class='help-box' id='ae-sheet'" + (draft.questions.length ? " open" : "") + "><summary>Thêm phiếu trả lời chấm tự động (không bắt buộc)</summary>" +
-          "<h3 class='editor-title' style='margin-top:12px;'>Câu hỏi & đáp án <span class='muted' id='ae-total'></span></h3>" +
-          "<div class='segmented-tabs' style='margin-bottom:12px;'>" +
-            "<button type='button' class='segmented-btn' data-mode='file'>Phiếu đáp án theo file đề</button>" +
-            "<button type='button' class='segmented-btn' data-mode='text'>Dán văn bản / file Word theo mẫu</button>" +
-          "</div>" +
-          "<div id='ae-mode-text' class='mode-panel'>" +
-            "<p class='muted'>Dán nội dung đề theo mẫu (hoặc đọc chữ từ file .docx/.txt), rồi bấm <strong>Tách thành câu hỏi</strong>. Công thức phức tạp / hình vẽ trong Word có thể bị mất — khi đó hãy giữ file đề gốc ở trên.</p>" +
-            "<textarea class='form-control mono' id='ae-text' rows='10' placeholder='Câu 1: ...\nA. ...\nB. ...\nC. ...\nD. ...\nĐáp án: B'></textarea>" +
-            "<div class='toolbar' style='margin-top:8px;'>" +
-              "<label class='btn btn-outline btn-sm'><input type='file' id='ae-docx' accept='.docx,.txt' hidden /> Đọc chữ từ file .docx / .txt</label>" +
-              "<button type='button' class='btn btn-outline btn-sm' id='ae-template'>Chèn mẫu</button>" +
-              "<button type='button' class='btn btn-primary btn-sm' id='ae-parse'>Tách thành câu hỏi ↓</button>" +
-            "</div>" +
-            "<details class='help-box'><summary>Quy tắc soạn theo mẫu</summary>" +
-              "<ul>" +
-                "<li>Mỗi câu bắt đầu bằng <code>Câu 1:</code>, <code>Câu 2:</code>...</li>" +
-                "<li>Có phương án <code>A.</code> <code>B.</code> <code>C.</code> <code>D.</code> → <strong>trắc nghiệm</strong>; đáp án ghi <code>Đáp án: B</code> (hoặc thêm dấu * trước phương án đúng).</li>" +
-                "<li>Không có phương án nhưng có <code>Đáp án: 13</code> → <strong>trả lời ngắn</strong>. Nhiều đáp án đúng: <code>Đáp án: 0,5 | 1/2</code></li>" +
-                "<li>Ghi <code>Câu 3 (tự luận):</code> → <strong>tự luận</strong> (học sinh chụp ảnh bài làm).</li>" +
-                "<li>Điểm từng câu (không bắt buộc): thêm <code>(2 điểm)</code>. Lời giải: dòng <code>Lời giải: ...</code></li>" +
-                "<li>Lũy thừa viết <code>2^3</code>, <code>x^{n+1}</code> sẽ hiển thị thành chỉ số trên.</li>" +
-              "</ul></details>" +
-          "</div>" +
-          "<div class='quick-bar'>" +
-            "<span>Thêm nhanh:</span>" +
-            "<input type='number' min='0' max='100' class='form-control num-sm' id='ae-n-mcq' value='0' /> trắc nghiệm" +
-            "<input type='number' min='0' max='100' class='form-control num-sm' id='ae-n-short' value='0' /> trả lời ngắn" +
-            "<input type='number' min='0' max='50' class='form-control num-sm' id='ae-n-essay' value='0' /> tự luận" +
-            "<button type='button' class='btn btn-outline btn-sm' id='ae-add-bulk'>Thêm</button>" +
-          "</div>" +
-          "<div class='quick-bar'>" +
-            "<span>Đáp án trắc nghiệm nhanh:</span>" +
-            "<input class='form-control' id='ae-key-str' placeholder='VD: ABCDA... hoặc 1A 2B 3C' style='flex:1; min-width:180px;' />" +
-            "<button type='button' class='btn btn-outline btn-sm' id='ae-apply-key'>Áp dụng</button>" +
-          "</div>" +
-          "<div class='quick-bar'>" +
-            "<span>Đọc đáp án từ file đáp án:</span>" +
-            "<label class='btn btn-outline btn-sm'><input type='file' id='ae-keyfile' accept='.docx,.txt' hidden /> Chọn file đáp án (.docx / .txt)</label>" +
-            "<span class='muted'>Điền đáp án trắc nghiệm và lời giải tự luận vào các câu đã tách ở trên.</span>" +
-          "</div>" +
-          "<div id='ae-qlist' class='qe-list'></div>" +
-          "<div class='toolbar' style='margin-top:10px;'>" +
-            "<button type='button' class='btn btn-outline btn-sm' data-add-q='mcq'>+ Trắc nghiệm</button>" +
-            "<button type='button' class='btn btn-outline btn-sm' data-add-q='short'>+ Trả lời ngắn</button>" +
-            "<button type='button' class='btn btn-outline btn-sm' data-add-q='essay'>+ Tự luận</button>" +
-          "</div>" +
-          "</details>" +
+          "<div class='form-group'><label class='form-label'>File đáp án / lời giải (không bắt buộc)</label>" +
+            "<label class='file-drop-zone' id='ae-solf-drop'><input type='file' id='ae-solf' accept='" + L.MATERIAL_ACCEPT + "' /><strong>Chọn file đáp án</strong> (PDF/Ảnh/Word)" +
+              "<div class='muted'>Trợ lý AI đọc file này để gợi ý cho đúng. Học sinh chỉ xem được theo cài đặt ở bước 4.</div></label>" +
+            "<div class='pending-files' id='ae-solf-list'></div></div>" +
+          "<div class='alert-inline alert-info hidden' id='ae-word-tip'>Đề có công thức hoặc hình vẽ? Trong Word chọn <strong>File → Save As → PDF</strong> rồi tải bản PDF lên để Trợ lý AI đọc chính xác hơn.</div>" +
         "</div></section>" +
 
         "<section class='editor-section'>" +
           "<div class='editor-step'>3</div><div class='editor-content'>" +
-          "<h3 class='editor-title'>Lời giải & cài đặt</h3>" +
+          "<h3 class='editor-title'>Phiếu trả lời <span class='muted' id='ae-total'></span></h3>" +
+          "<p class='muted'>Trắc nghiệm A/B/C/D chấm tự động. Trả lời ngắn và tự luận học sinh viết tay, chụp ảnh nộp, giáo viên chấm.</p>" +
+          "<div class='quick-bar'>" +
+            "<span>Trắc nghiệm:</span>" +
+            "<input type='number' min='0' max='100' class='form-control num-sm' id='ae-mcq-count' value='" + sheet.count + "' /> câu, bắt đầu từ câu" +
+            "<input type='number' min='1' max='200' class='form-control num-sm' id='ae-mcq-start' value='" + sheet.start + "' />" +
+            "<span>mỗi câu</span><input type='number' min='0' step='0.05' class='form-control num-sm' id='ae-mcq-points' value='" + sheet.points + "' /> điểm" +
+          "</div>" +
+          "<div class='quick-bar' id='ae-key-bar'>" +
+            "<span>Dán nhanh đáp án:</span>" +
+            "<input class='form-control' id='ae-key-str' placeholder='VD: BBBCCCBBACBA hoặc 1B 2B 3B' style='flex:1; min-width:180px;' />" +
+            "<button type='button' class='btn btn-outline btn-sm' id='ae-apply-key'>Áp dụng</button>" +
+            "<button type='button' class='btn btn-outline btn-sm' id='ae-key-from-file' title='Chỉ đọc được file đáp án Word (.docx)'>Điền từ file đáp án Word</button>" +
+          "</div>" +
+          "<div id='ae-mcq-grid' class='mcq-key-grid'></div>" +
+          "<div class='quick-bar' style='margin-top:12px;'>" +
+            "<label class='check-line'><input type='checkbox' id='ae-written'" + (sheet.hasWritten ? " checked" : "") + " /> Có phần trả lời ngắn / tự luận (viết tay, chụp ảnh nộp)</label>" +
+            "<span id='ae-written-pts-wrap'>— tổng <input type='number' min='0' step='0.25' class='form-control num-sm' id='ae-written-pts' value='" + sheet.writtenPoints + "' /> điểm</span>" +
+          "</div>" +
+          (legacyOthers.length ? "<div class='alert-inline alert-warning'>Bài này còn " + legacyOthers.length + " câu soạn theo cách cũ (trả lời ngắn / tự luận có nội dung). Các câu đó được giữ nguyên khi lưu.</div>" : "") +
+        "</div></section>" +
+
+        "<section class='editor-section'>" +
+          "<div class='editor-step'>4</div><div class='editor-content'>" +
+          "<h3 class='editor-title'>Trợ lý AI & cài đặt</h3>" +
+          "<div class='form-group'><label class='check-line'><input type='checkbox' id='ae-ai'" + (draft.aiHint !== false ? " checked" : "") + " /> Cho học sinh dùng <strong>Trợ lý AI gợi ý</strong> (AI đọc file đề và file đáp án, chỉ gợi ý, không đưa đáp án)</label></div>" +
           "<div class='form-group'><label class='form-label' for='ae-sol'>Lời giải chung / hướng dẫn chấm (không bắt buộc)</label>" +
             "<textarea class='form-control' id='ae-sol' rows='3'>" + esc(draft.solutionText || "") + "</textarea></div>" +
-          "<div class='form-group'><label class='form-label'>File lời giải (không bắt buộc)</label>" +
-            "<label class='file-drop-zone' id='ae-solf-drop'><input type='file' id='ae-solf' accept='" + L.MATERIAL_ACCEPT + "' /><strong>Chọn file lời giải</strong> (PDF/Ảnh/Word)</label>" +
-            "<div class='pending-files' id='ae-solf-list'></div></div>" +
           "<div class='grid-2'>" +
             "<div class='form-group'><label class='form-label' for='ae-show'>Cho học sinh xem đáp án & lời giải</label>" +
               "<select class='form-control' id='ae-show'>" +
@@ -567,18 +560,9 @@
 
     var $ = function (sel) { return body.querySelector(sel); };
 
-    function setMode(mode) {
-      draft.sourceMode = mode;
-      body.querySelectorAll("[data-mode]").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-mode") === mode); });
-      $("#ae-mode-text").classList.toggle("hidden", mode !== "text");
-      renderQuestions();
-    }
-    body.querySelectorAll("[data-mode]").forEach(function (b) {
-      b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
-    });
-
     // ----- file đề -----
     function renderPaper() {
+      if ($("#ae-solf-list")) updateWordTip();
       var el = $("#ae-paper-list");
       el.innerHTML = pendingListHtml(draft.files, pendingPapers, true);
       el.querySelectorAll("[data-rm-existing]").forEach(function (b) {
@@ -600,7 +584,12 @@
     });
     renderPaper();
 
+    function updateWordTip() {
+      var all = draft.files.concat(pendingPapers, draft.solutionFile ? [draft.solutionFile] : [], pendingSolution ? [pendingSolution] : []);
+      $("#ae-word-tip").classList.toggle("hidden", !all.some(function (f) { return /\.docx?$/i.test(f.fileName || f.name || ""); }));
+    }
     function renderSolFile() {
+      updateWordTip();
       var el = $("#ae-solf-list");
       el.innerHTML = pendingListHtml(draft.solutionFile ? [draft.solutionFile] : [], pendingSolution ? [pendingSolution] : [], true);
       var rmE = el.querySelector("[data-rm-existing]");
@@ -615,251 +604,124 @@
     });
     renderSolFile();
 
-    // ----- văn bản theo mẫu -----
-    $("#ae-template").addEventListener("click", function () {
-      var ta = $("#ae-text");
-      ta.value = (ta.value.trim() ? ta.value.trim() + "\n\n" : "") + L.TEMPLATE_TEXT;
-      dirty = true;
-    });
-    $("#ae-docx").addEventListener("change", function () {
-      var file = this.files && this.files[0];
-      this.value = "";
-      if (!file) return;
-      var done = function (txt) {
-        $("#ae-text").value = txt;
-        dirty = true;
-        CLP.showToast("Đã đọc chữ từ \"" + file.name + "\". Kiểm tra lại rồi bấm Tách thành câu hỏi.");
-      };
-      if (/\.txt$/i.test(file.name)) {
-        var r = new FileReader();
-        r.onload = function () { done(String(r.result || "")); };
-        r.readAsText(file, "utf-8");
-        return;
-      }
-      CLP.showToast("Đang đọc file Word...");
-      window.CLP_STORAGE.extractDocxText(file).then(done).catch(function (err) {
-        CLP.showToast((err && err.message) || "Không đọc được file Word.");
-      });
-    });
-    $("#ae-parse").addEventListener("click", function () {
-      var parsed = L.parseQuestionText($("#ae-text").value);
-      if (!parsed.length) { CLP.showToast("Không tìm thấy câu hỏi nào. Kiểm tra lại mẫu \"Câu 1: ...\"."); return; }
-      if (draft.questions.length && !window.confirm("Thay " + draft.questions.length + " câu hiện có bằng " + parsed.length + " câu vừa tách?")) return;
-      draft.questions = parsed.map(function (p) { p.optionCount = p.options.length || 4; return p; });
-      dirty = true;
-      renderQuestions();
-      var missing = draft.questions.filter(function (q) { return q.kind !== "essay" && !q.answer; }).length;
-      CLP.showToast("Đã tách " + parsed.length + " câu hỏi" + (missing ? " — còn " + missing + " câu chưa có đáp án." : "."));
-      $("#ae-qlist").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-
-    // ----- danh sách câu hỏi -----
-    function renderQuestions() {
-      var textMode = draft.sourceMode === "text";
-      var listEl = $("#ae-qlist");
-      var st = L.questionStats(draft);
-      $("#ae-total").textContent = draft.questions.length ? "(" + draft.questions.length + " câu • tổng " + st.maxPoints + " điểm → quy về thang 10)" : "";
-      $("#ae-summary").textContent = L.compositionLabel(draft);
-      if (!draft.questions.length) {
-        listEl.innerHTML = "<div class='empty-state'>Chưa có câu hỏi. " + (textMode ? "Dán đề rồi bấm <strong>Tách thành câu hỏi</strong>, hoặc thêm từng câu bên dưới." : "Dùng <strong>Thêm nhanh</strong> để tạo phiếu trả lời theo số câu trong file đề, hoặc để trống nếu học sinh chỉ cần nộp ảnh bài làm.") + "</div>";
-        return;
-      }
-      listEl.innerHTML = draft.questions.map(function (q, i) {
-        var count = q.kind === "mcq" ? (q.options && q.options.length ? q.options.length : (q.optionCount || 4)) : 0;
-        var answerCtl = "";
-        if (q.kind === "mcq") {
-          var opts = "<option value=''>— chọn —</option>";
-          for (var k = 0; k < count; k++) opts += "<option value='" + L.LETTERS[k] + "'" + (q.answer === L.LETTERS[k] ? " selected" : "") + ">" + L.LETTERS[k] + "</option>";
-          answerCtl = "<select class='form-control" + (q.answer ? "" : " is-missing") + "' data-qf='answer' data-i='" + i + "'>" + opts + "</select>";
-        } else if (q.kind === "short") {
-          answerCtl = "<input class='form-control" + (q.answer ? "" : " is-missing") + "' data-qf='answer' data-i='" + i + "' value='" + esc(q.answer) + "' placeholder='VD: 13  (nhiều đáp án: 0,5 | 1/2)' />";
-        } else {
-          answerCtl = "<span class='muted'>Học sinh nộp ảnh — GV chấm tay</span>";
-        }
-        var optEditors = "";
-        if (q.kind === "mcq" && textMode) {
-          optEditors = "<div class='qe-opts'>";
-          for (var j = 0; j < count; j++) {
-            optEditors += "<label class='qe-opt'><span>" + L.LETTERS[j] + ".</span><input class='form-control' data-qopt='" + j + "' data-i='" + i + "' value='" + esc((q.options || [])[j] || "") + "' /></label>";
-          }
-          optEditors += "</div>";
-        }
-        var countCtl = q.kind === "mcq" ?
-          "<select class='form-control num-sm' data-qf='count' data-i='" + i + "' title='Số phương án'>" +
-            [2, 3, 4, 5, 6].map(function (n) { return "<option value='" + n + "'" + (n === count ? " selected" : "") + ">" + n + " PA</option>"; }).join("") +
-          "</select>" : "";
-        return "<div class='qe-item'>" +
-          "<div class='qe-row'>" +
-            "<span class='qe-num'>Câu " + (i + 1) + "</span>" +
-            "<select class='form-control qe-kind' data-qf='kind' data-i='" + i + "'>" +
-              ["mcq", "short", "essay"].map(function (k2) { return "<option value='" + k2 + "'" + (q.kind === k2 ? " selected" : "") + ">" + L.KIND_LABELS[k2] + "</option>"; }).join("") +
-            "</select>" +
-            countCtl +
-            "<div class='qe-answer'>" + answerCtl + "</div>" +
-            "<label class='qe-points'><input type='number' class='form-control num-sm' min='0' step='0.25' data-qf='points' data-i='" + i + "' value='" + (Number(q.points) || 0) + "' /> điểm</label>" +
-            "<div class='qe-tools'>" +
-              "<button type='button' class='btn-icon' data-qmove='-1' data-i='" + i + "' title='Lên'>↑</button>" +
-              "<button type='button' class='btn-icon' data-qmove='1' data-i='" + i + "' title='Xuống'>↓</button>" +
-              "<button type='button' class='btn-icon' data-qdel='" + i + "' title='Xóa câu'>✕</button>" +
-            "</div>" +
-          "</div>" +
-          (textMode || q.text ? "<textarea class='form-control qe-text' rows='2' data-qf='text' data-i='" + i + "' placeholder='Nội dung câu hỏi'>" + esc(q.text || "") + "</textarea>" : "") +
-          optEditors +
-          "<details class='qe-sol'" + (q.solution ? " open" : "") + "><summary>Lời giải câu " + (i + 1) + "</summary>" +
-            "<textarea class='form-control' rows='2' data-qf='solution' data-i='" + i + "'>" + esc(q.solution || "") + "</textarea></details>" +
-        "</div>";
-      }).join("");
-
-      listEl.querySelectorAll("[data-qf]").forEach(function (el) {
-        var i = Number(el.getAttribute("data-i"));
-        var field = el.getAttribute("data-qf");
-        var evt = el.tagName === "SELECT" ? "change" : "input";
-        el.addEventListener(evt, function () {
-          var q = draft.questions[i];
-          if (field === "points") q.points = parseFloat(el.value) || 0;
-          else if (field === "kind") {
-            q.kind = el.value;
-            q.answer = "";
-            if (q.kind === "mcq" && !q.optionCount) q.optionCount = 4;
-            renderQuestions();
-            return;
-          } else if (field === "count") {
-            q.optionCount = Number(el.value);
-            if (q.options && q.options.length) {
-              while (q.options.length < q.optionCount) q.options.push("");
-              q.options = q.options.slice(0, q.optionCount);
-            }
-            if (q.answer && L.LETTERS.indexOf(q.answer) >= q.optionCount) q.answer = "";
-            renderQuestions();
-            return;
-          } else {
-            q[field] = el.value;
-            if (field === "answer") el.classList.toggle("is-missing", !el.value);
-          }
-          if (field === "points") {
-            var st2 = L.questionStats(draft);
-            $("#ae-total").textContent = "(" + draft.questions.length + " câu • tổng " + st2.maxPoints + " điểm → quy về thang 10)";
-          }
-        });
-      });
-      listEl.querySelectorAll("[data-qopt]").forEach(function (el) {
-        el.addEventListener("input", function () {
-          var q = draft.questions[Number(el.getAttribute("data-i"))];
-          var count = q.options && q.options.length ? q.options.length : (q.optionCount || 4);
-          if (!q.options || !q.options.length) { q.options = []; for (var n = 0; n < count; n++) q.options.push(""); }
-          q.options[Number(el.getAttribute("data-qopt"))] = el.value;
-        });
-      });
-      listEl.querySelectorAll("[data-qdel]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          draft.questions.splice(Number(b.getAttribute("data-qdel")), 1);
-          dirty = true;
-          renderQuestions();
-        });
-      });
-      listEl.querySelectorAll("[data-qmove]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          var i = Number(b.getAttribute("data-i"));
-          var j = i + Number(b.getAttribute("data-qmove"));
-          if (j < 0 || j >= draft.questions.length) return;
-          var tmp = draft.questions[i];
-          draft.questions[i] = draft.questions[j];
-          draft.questions[j] = tmp;
-          dirty = true;
-          renderQuestions();
-        });
-      });
+    // ----- phiếu trắc nghiệm A–D -----
+    function mcqLabel(i) { return "Câu " + (sheet.start + i); }
+    function sheetTotal() {
+      return Math.round((sheet.count * sheet.points + (sheet.hasWritten ? sheet.writtenPoints : 0) +
+        legacyOthers.reduce(function (s0, q) { return s0 + (Number(q.points) || 0); }, 0)) * 100) / 100;
     }
+    function renderSummary() {
+      var total = sheetTotal();
+      $("#ae-total").textContent = total ? "(tổng " + String(total).replace(".", ",") + " điểm → quy về thang 10)" : "";
+      var parts = [];
+      if (sheet.count) parts.push(sheet.count + " trắc nghiệm");
+      if (sheet.hasWritten) parts.push("phần viết tay");
+      $("#ae-summary").textContent = parts.join(" • ") || "Làm theo file đề, nộp ảnh";
+      $("#ae-written-pts-wrap").classList.toggle("hidden", !sheet.hasWritten);
+      $("#ae-key-bar").classList.toggle("hidden", !sheet.count);
+    }
+    function renderSheet() {
+      while (sheet.answers.length < sheet.count) sheet.answers.push("");
+      sheet.answers.length = sheet.count;
+      var grid = $("#ae-mcq-grid");
+      grid.innerHTML = sheet.answers.map(function (a, i) {
+        return "<div class='mcq-key-row" + (a ? "" : " is-missing") + "'><span class='mcq-key-num'>" + mcqLabel(i) + "</span>" +
+          ["A", "B", "C", "D"].map(function (L2) {
+            return "<button type='button' class='mcq-key-opt" + (a === L2 ? " selected" : "") + "' data-key-i='" + i + "' data-key-v='" + L2 + "'>" + L2 + "</button>";
+          }).join("") + "</div>";
+      }).join("");
+      grid.querySelectorAll("[data-key-i]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var i = Number(b.getAttribute("data-key-i"));
+          var v = b.getAttribute("data-key-v");
+          sheet.answers[i] = sheet.answers[i] === v ? "" : v;
+          dirty = true;
+          renderSheet();
+        });
+      });
+      renderSummary();
+    }
+    function autoWrittenPoints() {
+      if (sheet.writtenTouched) return;
+      sheet.writtenPoints = Math.max(0, Math.round((10 - sheet.count * sheet.points) * 100) / 100);
+      $("#ae-written-pts").value = sheet.writtenPoints;
+    }
+    $("#ae-mcq-count").addEventListener("input", function () {
+      sheet.count = Math.max(0, Math.min(100, parseInt(this.value, 10) || 0));
+      autoWrittenPoints();
+      renderSheet();
+    });
+    $("#ae-mcq-start").addEventListener("input", function () {
+      sheet.start = Math.max(1, parseInt(this.value, 10) || 1);
+      renderSheet();
+    });
+    $("#ae-mcq-points").addEventListener("input", function () {
+      sheet.points = Math.max(0, parseFloat(String(this.value).replace(",", ".")) || 0);
+      autoWrittenPoints();
+      renderSummary();
+    });
+    $("#ae-written").addEventListener("change", function () {
+      sheet.hasWritten = this.checked;
+      if (sheet.hasWritten) autoWrittenPoints();
+      renderSummary();
+    });
+    $("#ae-written-pts").addEventListener("input", function () {
+      sheet.writtenPoints = Math.max(0, parseFloat(String(this.value).replace(",", ".")) || 0);
+      sheet.writtenTouched = true;
+      renderSummary();
+    });
 
-    body.querySelectorAll("[data-add-q]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        draft.questions.push(newQuestion(b.getAttribute("data-add-q")));
-        dirty = true;
-        renderQuestions();
+    // Dán nhanh: "BBBCCC..." hoặc "1B 2B 3C" (số câu theo đề, tính từ câu bắt đầu)
+    function applyKeyMap(map) {
+      var applied = 0;
+      Object.keys(map).forEach(function (k) {
+        var i = parseInt(k, 10) - sheet.start;
+        if (i >= 0 && i < sheet.count && /^[A-D]$/.test(map[k])) { sheet.answers[i] = map[k]; applied++; }
       });
-    });
-    $("#ae-add-bulk").addEventListener("click", function () {
-      var n1 = Math.max(0, parseInt($("#ae-n-mcq").value, 10) || 0);
-      var n2 = Math.max(0, parseInt($("#ae-n-short").value, 10) || 0);
-      var n3 = Math.max(0, parseInt($("#ae-n-essay").value, 10) || 0);
-      if (!n1 && !n2 && !n3) { CLP.showToast("Nhập số câu cần thêm."); return; }
-      for (var a = 0; a < n1; a++) draft.questions.push(newQuestion("mcq"));
-      for (var b2 = 0; b2 < n2; b2++) draft.questions.push(newQuestion("short"));
-      for (var c = 0; c < n3; c++) draft.questions.push(newQuestion("essay"));
-      dirty = true;
-      renderQuestions();
-    });
-    $("#ae-keyfile").addEventListener("change", function () {
-      var file = this.files && this.files[0];
-      this.value = "";
-      if (!file) return;
-      if (!draft.questions.length) { CLP.showToast("Hãy tách câu hỏi từ file đề trước, rồi mới đọc file đáp án."); return; }
-      var apply = function (txt) {
-        var key = L.parseAnswerKey(txt);
-        var mcqIdx = [], essayIdx = [], shortIdx = [];
-        draft.questions.forEach(function (q, i) { (q.kind === "mcq" ? mcqIdx : q.kind === "essay" ? essayIdx : shortIdx).push(i); });
-        var nMcq = 0, nShort = 0, nSol = 0, skipped = [];
-        Object.keys(key.mcq).forEach(function (k) {
-          var n = parseInt(k, 10), letter = key.mcq[k];
-          var qi = (draft.questions[n - 1] && draft.questions[n - 1].kind === "mcq") ? n - 1 : mcqIdx[n - 1];
-          var q = draft.questions[qi];
-          if (!q) { skipped.push(n); return; }
-          var count = (q.options && q.options.length) || q.optionCount || 4;
-          if (L.LETTERS.indexOf(letter) >= count) { skipped.push(n); return; }
-          q.answer = letter; nMcq++;
-        });
-        Object.keys(key.short).forEach(function (k) {
-          var n = parseInt(k, 10);
-          var qi = (draft.questions[n - 1] && draft.questions[n - 1].kind === "short") ? n - 1 : shortIdx[n - 1];
-          if (qi === undefined) { skipped.push(n); return; }
-          draft.questions[qi].answer = key.short[k]; nShort++;
-        });
-        Object.keys(key.solutions).forEach(function (k) {
-          var qi = essayIdx[parseInt(k, 10) - 1];
-          if (qi === undefined) return;
-          draft.questions[qi].solution = key.solutions[k]; nSol++;
-        });
-        if (key.mcqPoints) draft.questions.forEach(function (q) { if (q.kind === "mcq") q.points = key.mcqPoints; });
-        dirty = true;
-        renderQuestions();
-        if (!nMcq && !nShort && !nSol) { CLP.showToast("Không nhận ra đáp án nào trong file. Kiểm tra lại file, hoặc nhập tay ở danh sách câu hỏi."); return; }
-        var missing = draft.questions.filter(function (q) { return q.kind !== "essay" && !q.answer; }).length;
-        CLP.showToast("Đã điền đáp án cho " + (nMcq + nShort) + " câu" + (nSol ? ", lời giải cho " + nSol + " bài tự luận" : "") +
-          (key.mcqPoints ? ", mỗi câu trắc nghiệm " + String(key.mcqPoints).replace(".", ",") + " điểm" : "") +
-          (missing ? " — còn " + missing + " câu chưa có đáp án." : ".") + (skipped.length ? " Bỏ qua câu số: " + skipped.join(", ") + "." : ""));
-      };
-      if (/\.txt$/i.test(file.name)) {
-        var r = new FileReader();
-        r.onload = function () { apply(String(r.result || "")); };
-        r.readAsText(file, "utf-8");
-        return;
-      }
-      CLP.showToast("Đang đọc file đáp án...");
-      window.CLP_STORAGE.extractDocxText(file).then(apply).catch(function (err) {
-        CLP.showToast((err && err.message) || "Không đọc được file đáp án.");
-      });
-    });
+      return applied;
+    }
     $("#ae-apply-key").addEventListener("click", function () {
       var raw = $("#ae-key-str").value.toUpperCase();
-      var mcqs = draft.questions.filter(function (q) { return q.kind === "mcq"; });
-      if (!mcqs.length) { CLP.showToast("Chưa có câu trắc nghiệm nào."); return; }
+      if (!sheet.count) { CLP.showToast("Nhập số câu trắc nghiệm trước."); return; }
       var applied = 0;
       if (/\d/.test(raw)) {
-        // Dạng "1A 2B 3C": số câu tính theo thứ tự câu trắc nghiệm
-        var re = /(\d+)\s*[.:\-)]?\s*([A-F])/g;
+        var map = {};
+        var re = /(\d+)\s*[.:\-)]?\s*([A-D])/g;
         var m;
-        while ((m = re.exec(raw))) {
-          var q = mcqs[Number(m[1]) - 1];
-          if (q) { q.answer = m[2]; applied++; }
-        }
+        while ((m = re.exec(raw))) map[m[1]] = m[2];
+        applied = applyKeyMap(map);
       } else {
-        raw.replace(/[^A-F]/g, "").split("").forEach(function (ch, idx) {
-          if (mcqs[idx]) { mcqs[idx].answer = ch; applied++; }
+        raw.replace(/[^A-D]/g, "").split("").forEach(function (ch, idx) {
+          if (idx < sheet.count) { sheet.answers[idx] = ch; applied++; }
         });
       }
       dirty = true;
-      renderQuestions();
+      renderSheet();
       CLP.showToast("Đã điền đáp án cho " + applied + " câu trắc nghiệm.");
+    });
+
+    // Thử đọc đáp án trắc nghiệm từ file đáp án Word (giáo viên vẫn kiểm tra lại)
+    $("#ae-key-from-file").addEventListener("click", function () {
+      if (!sheet.count) { CLP.showToast("Nhập số câu trắc nghiệm trước."); return; }
+      var getBlob;
+      if (pendingSolution) getBlob = Promise.resolve({ blob: pendingSolution, name: pendingSolution.name });
+      else if (draft.solutionFile) getBlob = window.CLP_STORAGE.getFile(draft.solutionFile.fileId, CLP.data).then(function (r) { return r ? { blob: r.blob, name: draft.solutionFile.fileName || draft.solutionFile.name } : null; });
+      else { CLP.showToast("Chưa chọn file đáp án ở bước 2."); return; }
+      getBlob.then(function (f) {
+        if (!f || !/\.docx$/i.test(f.name || "")) throw new Error("Chỉ tự điền được từ file đáp án Word (.docx). Với PDF/ảnh, hãy bấm chọn đáp án ở danh sách.");
+        CLP.showToast("Đang đọc file đáp án...");
+        return window.CLP_STORAGE.extractDocxText(f.blob);
+      }).then(function (txt) {
+        var key = L.parseAnswerKey(txt);
+        var applied = applyKeyMap(key.mcq);
+        if (key.mcqPoints && applied) { sheet.points = key.mcqPoints; $("#ae-mcq-points").value = key.mcqPoints; autoWrittenPoints(); }
+        dirty = true;
+        renderSheet();
+        var missing = sheet.answers.filter(function (a) { return !a; }).length;
+        CLP.showToast(applied ? "Đã điền " + applied + " câu từ file đáp án" + (missing ? ", còn " + missing + " câu chưa có đáp án." : ". Hãy kiểm tra lại.") : "Không nhận ra đáp án trắc nghiệm trong file. Hãy chọn tay ở danh sách.");
+      }).catch(function (err) {
+        CLP.showToast((err && err.message) || "Không đọc được file đáp án.");
+      });
     });
 
     $("#ae-cancel").addEventListener("click", function () { CLP.closeFocus(); });
@@ -873,14 +735,35 @@
       draft.solutionText = $("#ae-sol").value.trim();
       draft.showAnswers = $("#ae-show").value;
       draft.allowResubmit = $("#ae-redo").checked;
+      draft.aiHint = $("#ae-ai").checked;
+      draft.sourceMode = "file";
+      draft.mcqStart = sheet.start;
+
+      // Dựng lại danh sách câu: trắc nghiệm (giữ nội dung câu cũ nếu có) + phần viết tay + câu kiểu cũ
+      var qs = [];
+      for (var qi = 0; qi < sheet.count; qi++) {
+        var base = oldMcqs[qi] ? oldMcqs[qi] : { kind: "mcq", text: "", options: [], solution: "" };
+        base.kind = "mcq";
+        base.optionCount = (base.options && base.options.length) || 4;
+        base.answer = sheet.answers[qi] || "";
+        base.points = sheet.points;
+        qs.push(base);
+      }
+      if (sheet.hasWritten) {
+        var w = oldWritten || { kind: "essay", written: true, text: "", options: [], answer: "", solution: "" };
+        w.points = sheet.writtenPoints;
+        qs.push(w);
+      }
+      draft.questions = qs.concat(legacyOthers);
 
       var errors = [];
       if (!draft.title) errors.push("Chưa nhập tên bài tập.");
       var hasPaper = Boolean(draft.files.length || pendingPapers.length);
       if (!hasPaper && !draft.questions.some(function (q) { return q.text; })) errors.push("Chưa tải file đề.");
       var missing = [];
-      draft.questions.forEach(function (q, i) { if (q.kind !== "essay" && !String(q.answer || "").trim()) missing.push(i + 1); });
-      if (missing.length) errors.push("Câu " + missing.join(", ") + " chưa có đáp án.");
+      sheet.answers.forEach(function (a, i) { if (!a) missing.push(sheet.start + i); });
+      legacyOthers.forEach(function (q) { if (q.kind === "short" && !String(q.answer || "").trim()) missing.push("(trả lời ngắn)"); });
+      if (missing.length) errors.push("Câu " + missing.join(", ") + " chưa chọn đáp án.");
       if (errors.length) { window.alert("Chưa lưu được:\n- " + errors.join("\n- ")); return; }
       if (!draft.assignedClassIds.length && !window.confirm("Bài tập chưa giao cho lớp nào (học sinh sẽ chưa thấy). Vẫn lưu?")) return;
 
@@ -922,7 +805,7 @@
       });
     });
 
-    setMode(draft.sourceMode || "file");
+    renderSheet();
   }
 
   function bindAssignments(container, CLP) {
@@ -1097,7 +980,7 @@
           var right = subs.filter(function (s) { return L.gradeAuto(ass, s.answers).details[i].correct; }).length;
           var pct = Math.round(right / subs.length * 100);
           var color = pct < 50 ? "#dc2626" : (pct < 80 ? "#d97706" : "var(--color-primary)");
-          return "<div class='analysis-row'><div style='min-width:62px;font-weight:600;'>Câu " + (i + 1) + "</div>" +
+          return "<div class='analysis-row'><div style='min-width:62px;font-weight:600;'>" + esc(L.questionLabel(ass, i)) + "</div>" +
             "<div class='analysis-bar-track'><div class='analysis-bar-fill' style='width:" + pct + "%;background:" + color + ";'></div></div>" +
             "<div style='min-width:120px;text-align:right;'><strong>" + pct + "%</strong> (" + right + "/" + subs.length + " đúng)</div></div>";
         }).join("");
@@ -1151,7 +1034,7 @@
     var essayInputs = (ass.questions || []).map(function (q, i) {
       if (q.kind !== "essay") return "";
       var v = typeof essayPts[i] === "number" ? essayPts[i] : "";
-      return "<label class='grade-essay'><span>Câu " + (i + 1) + " (tự luận)</span>" +
+      return "<label class='grade-essay'><span>" + esc(L.questionLabel(ass, i)) + (q.written ? " (tự luận / trả lời ngắn)" : " (tự luận)") + "</span>" +
         "<input type='number' class='form-control num-sm' min='0' max='" + (Number(q.points) || 0) + "' step='0.25' data-essay='" + i + "' value='" + v + "' /> / " + (Number(q.points) || 0) + " đ</label>";
     }).join("");
 
@@ -1249,8 +1132,8 @@
     function save(goNext) {
       var arr = recalc();
       var missing = [];
-      (ass.questions || []).forEach(function (q, i) { if (q.kind === "essay" && (arr[i] === null || arr[i] === undefined)) missing.push(i + 1); });
-      if (missing.length && !window.confirm("Câu tự luận " + missing.join(", ") + " chưa nhập điểm (sẽ tính 0). Vẫn lưu?")) return;
+      (ass.questions || []).forEach(function (q, i) { if (q.kind === "essay" && (arr[i] === null || arr[i] === undefined)) missing.push(L.questionLabel(ass, i)); });
+      if (missing.length && !window.confirm(missing.join(", ") + " chưa nhập điểm tự luận (sẽ tính 0). Vẫn lưu?")) return;
       var score = parseFloat(scoreInp.value);
       if (isNaN(score) && !hasQuestions) {
         CLP.showToast("Hãy nhập điểm cuối (thang 10).");
