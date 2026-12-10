@@ -541,14 +541,55 @@
     });
   }
 
-  // Đọc chữ thô từ tệp .docx (dùng cho "Tạo bài tập từ văn bản")
+  // Đổi HTML (từ mammoth) thành chữ thường: bảng -> mỗi hàng 1 dòng, các ô cách nhau bằng Tab;
+  // chỉ số trên (3²) -> 3^2 để web hiển thị lại thành chỉ số trên.
+  function htmlToPlainText(html) {
+    var doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+    var out = [];
+    function inline(node) {
+      var s = "";
+      node.childNodes.forEach(function (c) {
+        if (c.nodeType === 3) s += c.nodeValue;
+        else if (c.nodeName === "SUP") {
+          var t = c.textContent.trim();
+          if (t) s += /^[0-9a-zA-Z+\-−]+$/.test(t) ? "^" + t.replace(/−/g, "-") : "^{" + t + "}";
+        } else if (c.nodeName === "BR") s += "\n";
+        else s += inline(c);
+      });
+      return s;
+    }
+    function walk(node) {
+      node.childNodes.forEach(function (c) {
+        if (c.nodeType !== 1) return;
+        var n = c.nodeName;
+        if (n === "TABLE") {
+          c.querySelectorAll("tr").forEach(function (tr) {
+            var cells = Array.prototype.map.call(tr.children, function (td) {
+              var paras = td.querySelectorAll("p");
+              var t = paras.length ? Array.prototype.map.call(paras, inline).join(" ") : inline(td);
+              return t.replace(/\s*\n\s*/g, " ").trim();
+            });
+            out.push(cells.join("\t"));
+          });
+        } else if (/^(P|H[1-6]|LI)$/.test(n)) {
+          inline(c).split("\n").forEach(function (l) { out.push(l); });
+        } else walk(c);
+      });
+    }
+    walk(doc.body.firstChild);
+    return out.join("\n");
+  }
+
+  // Đọc chữ từ tệp .docx: giữ bảng và chỉ số trên; nếu lỗi thì quay về đọc chữ thô
   function extractDocxText(file) {
     return loadScript(LIBS.mammoth).then(function () {
       return readFileAsArrayBuffer(file);
     }).then(function (buffer) {
-      return window.mammoth.extractRawText({ arrayBuffer: buffer });
-    }).then(function (res) {
-      return (res && res.value) || "";
+      return window.mammoth.convertToHtml({ arrayBuffer: buffer }).then(function (res) {
+        var txt = htmlToPlainText((res && res.value) || "");
+        if (txt.trim()) return txt;
+        return window.mammoth.extractRawText({ arrayBuffer: buffer }).then(function (r) { return (r && r.value) || ""; });
+      });
     });
   }
 
@@ -720,6 +761,7 @@
     fileKind: fileKind,
     compressImage: compressImage,
     extractDocxText: extractDocxText,
+    htmlToPlainText: htmlToPlainText,
     ensureDocxPreview: ensureDocxPreview,
     revokeActiveUrls: revokeActiveUrls
   };

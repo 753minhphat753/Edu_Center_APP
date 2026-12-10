@@ -518,6 +518,11 @@
             "<input class='form-control' id='ae-key-str' placeholder='VD: ABCDA... hoặc 1A 2B 3C' style='flex:1; min-width:180px;' />" +
             "<button type='button' class='btn btn-outline btn-sm' id='ae-apply-key'>Áp dụng</button>" +
           "</div>" +
+          "<div class='quick-bar'>" +
+            "<span>Đọc đáp án từ file đáp án:</span>" +
+            "<label class='btn btn-outline btn-sm'><input type='file' id='ae-keyfile' accept='.docx,.txt' hidden /> Chọn file đáp án (.docx / .txt)</label>" +
+            "<span class='muted'>Điền đáp án trắc nghiệm và lời giải tự luận vào các câu đã tách ở trên.</span>" +
+          "</div>" +
           "<div id='ae-qlist' class='qe-list'></div>" +
           "<div class='toolbar' style='margin-top:10px;'>" +
             "<button type='button' class='btn btn-outline btn-sm' data-add-q='mcq'>+ Trắc nghiệm</button>" +
@@ -783,6 +788,56 @@
       for (var c = 0; c < n3; c++) draft.questions.push(newQuestion("essay"));
       dirty = true;
       renderQuestions();
+    });
+    $("#ae-keyfile").addEventListener("change", function () {
+      var file = this.files && this.files[0];
+      this.value = "";
+      if (!file) return;
+      if (!draft.questions.length) { CLP.showToast("Hãy tách câu hỏi từ file đề trước, rồi mới đọc file đáp án."); return; }
+      var apply = function (txt) {
+        var key = L.parseAnswerKey(txt);
+        var mcqIdx = [], essayIdx = [], shortIdx = [];
+        draft.questions.forEach(function (q, i) { (q.kind === "mcq" ? mcqIdx : q.kind === "essay" ? essayIdx : shortIdx).push(i); });
+        var nMcq = 0, nShort = 0, nSol = 0, skipped = [];
+        Object.keys(key.mcq).forEach(function (k) {
+          var n = parseInt(k, 10), letter = key.mcq[k];
+          var qi = (draft.questions[n - 1] && draft.questions[n - 1].kind === "mcq") ? n - 1 : mcqIdx[n - 1];
+          var q = draft.questions[qi];
+          if (!q) { skipped.push(n); return; }
+          var count = (q.options && q.options.length) || q.optionCount || 4;
+          if (L.LETTERS.indexOf(letter) >= count) { skipped.push(n); return; }
+          q.answer = letter; nMcq++;
+        });
+        Object.keys(key.short).forEach(function (k) {
+          var n = parseInt(k, 10);
+          var qi = (draft.questions[n - 1] && draft.questions[n - 1].kind === "short") ? n - 1 : shortIdx[n - 1];
+          if (qi === undefined) { skipped.push(n); return; }
+          draft.questions[qi].answer = key.short[k]; nShort++;
+        });
+        Object.keys(key.solutions).forEach(function (k) {
+          var qi = essayIdx[parseInt(k, 10) - 1];
+          if (qi === undefined) return;
+          draft.questions[qi].solution = key.solutions[k]; nSol++;
+        });
+        if (key.mcqPoints) draft.questions.forEach(function (q) { if (q.kind === "mcq") q.points = key.mcqPoints; });
+        dirty = true;
+        renderQuestions();
+        if (!nMcq && !nShort && !nSol) { CLP.showToast("Không nhận ra đáp án nào trong file. Kiểm tra lại file, hoặc nhập tay ở danh sách câu hỏi."); return; }
+        var missing = draft.questions.filter(function (q) { return q.kind !== "essay" && !q.answer; }).length;
+        CLP.showToast("Đã điền đáp án cho " + (nMcq + nShort) + " câu" + (nSol ? ", lời giải cho " + nSol + " bài tự luận" : "") +
+          (key.mcqPoints ? ", mỗi câu trắc nghiệm " + String(key.mcqPoints).replace(".", ",") + " điểm" : "") +
+          (missing ? " — còn " + missing + " câu chưa có đáp án." : ".") + (skipped.length ? " Bỏ qua câu số: " + skipped.join(", ") + "." : ""));
+      };
+      if (/\.txt$/i.test(file.name)) {
+        var r = new FileReader();
+        r.onload = function () { apply(String(r.result || "")); };
+        r.readAsText(file, "utf-8");
+        return;
+      }
+      CLP.showToast("Đang đọc file đáp án...");
+      window.CLP_STORAGE.extractDocxText(file).then(apply).catch(function (err) {
+        CLP.showToast((err && err.message) || "Không đọc được file đáp án.");
+      });
     });
     $("#ae-apply-key").addEventListener("click", function () {
       var raw = $("#ae-key-str").value.toUpperCase();

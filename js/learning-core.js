@@ -141,12 +141,28 @@
      Câu 2: ... (không có A/B/C/D, có "Đáp án: 13")  -> Trả lời ngắn
      Câu 3 (tự luận): ...                           -> Tự luận (chụp bài nộp)
      -------------------------------------------------------------------------- */
+  // Dòng không thuộc câu hỏi nào: tiêu đề phần, tên trường, họ tên, "HẾT", lưu ý cho giám thị...
+  function isNoiseLine(line, norm) {
+    var n = norm.toLowerCase().trim();
+    if (/^[ivx]+\s*[.)]\s*phan\b/.test(n)) return true;            // I. PHẦN TRẮC NGHIỆM
+    if (/^phan\s+(trac nghiem|tu luan|\d+)/.test(n)) return true;
+    if (/^[-–—_\s]*het[-–—_\s]*$/.test(n)) return true;            // —— HẾT ——
+    if (/^(ho va ten|ho ten|sbd|so bao danh|thoi gian)\b/.test(n)) return true;
+    if (/^(de kiem tra|de thi|huong dan cham|nam hoc|mon\s*:|lop\s*:)/.test(n)) return true;
+    if (/^(hoc sinh khong duoc|giam thi|luu y\b)/.test(n)) return true;
+    if (/^chon\b.*\b(phuong an|dap an)\b/.test(n)) return true;   // "Chọn một phương án đúng..."
+    if (/^TRƯỜNG\b/.test(line.trim())) return true;                 // TRƯỜNG THCS ……
+    return false;
+  }
+
   function parseQuestionText(raw) {
     var text = String(raw || "").replace(/\r\n?/g, "\n").replace(/ /g, " ");
     var lines = text.split("\n");
     var questions = [];
     var cur = null;
     var section = "q";
+    var HEAD_RE = /^(?:cau|bai|question|q)\s*(\d+)\s*(\((?:[^)]*)\))?\s*[:.)\-]?\s*/i;
+    var hasHeads = lines.some(function (l) { return HEAD_RE.test(stripAccents(l.trim()).toLowerCase()); });
 
     function newQuestion(content, tagEssay) {
       flush();
@@ -188,7 +204,8 @@
       var norm = stripAccents(line);
 
       // Đầu câu hỏi: "Câu 1:", "Câu 1.", "Bài 2:", "Question 3"
-      var head = norm.match(/^(?:cau|bai|question|q)\s*(\d+)\s*(\((?:[^)]*)\))?\s*[:.)\-]?\s*/i);
+      var head = norm.match(HEAD_RE);
+      if (!head && isNoiseLine(line, norm)) return;
       if (head) {
         var rest = line.slice(head[0].length).trim();
         var tagText = head[2] ? stripAccents(head[2]).toLowerCase() : "";
@@ -203,6 +220,7 @@
       }
 
       if (!cur) {
+        if (hasHeads) return; // phần đầu đề (tên trường, họ tên...) trước "Câu 1" thì bỏ qua
         newQuestion(line, false);
         return;
       }
@@ -250,6 +268,96 @@
     });
     flush();
     return questions;
+  }
+
+  /* --------------------------------------------------------------------------
+     ĐỌC FILE ĐÁP ÁN (không cần AI)
+     Nhận các dạng thường gặp:
+       - Bảng:     Câu | 1 | 2 | 3 ...   rồi   Đáp án | B | C | A ...
+       - Một dòng: 1.A  2.B  3.C   hoặc  1-A; 2-B   hoặc  Câu 1: A
+       - Dãy chữ:  Đáp án: A B C D A ...
+       - Tự luận:  "Bài 1 ..." + các dòng lời giải bên dưới
+     Trả về { mcq:{số:"B"}, short:{số:"13"}, solutions:{số bài:"lời giải"}, mcqPoints }
+     -------------------------------------------------------------------------- */
+  function parseAnswerKey(raw) {
+    var lines = String(raw || "").replace(/\r\n?/g, "\n").replace(/ /g, " ").split("\n");
+    var res = { mcq: {}, short: {}, solutions: {}, mcqPoints: null };
+    var used = {};
+    var LET = /^[A-F]$/;
+    function plain(l) { return stripAccents(l).toLowerCase().trim(); }
+
+    // điểm mỗi câu trắc nghiệm: "mỗi câu đúng 0,25 điểm"
+    lines.forEach(function (l) {
+      var m = plain(l).match(/moi cau[^0-9]{0,20}([0-9]+(?:[.,][0-9]+)?)\s*(?:d\b|diem)/);
+      if (m && res.mcqPoints === null) res.mcqPoints = parseFloat(m[1].replace(",", "."));
+    });
+
+    // a) bảng ngang: hàng "Câu | 1 | 2..." ngay trên hàng "Đáp án | B | C..."
+    for (var i = 0; i + 1 < lines.length; i++) {
+      var h = lines[i].split("\t").map(function (c) { return c.trim(); });
+      var v = lines[i + 1].split("\t").map(function (c) { return c.trim(); });
+      if (h.length >= 3 && v.length === h.length && /^(cau|stt|bai)$/.test(plain(h[0])) && /^(dap an|da|kq|ket qua)$/.test(plain(v[0]))) {
+        var nums = h.slice(1);
+        if (nums.every(function (x) { return /^\d{1,3}$/.test(x); })) {
+          nums.forEach(function (num, k) {
+            var val = v[k + 1];
+            if (!val) return;
+            if (LET.test(val.toUpperCase())) res.mcq[parseInt(num, 10)] = val.toUpperCase();
+            else res.short[parseInt(num, 10)] = val;
+          });
+          used[i] = used[i + 1] = true;
+        }
+      }
+    }
+
+    // b) cặp "số + chữ cái" nằm trên cùng một dòng, hoặc mỗi hàng bảng dọc: "1<Tab>B"
+    var PAIR = /(?:^|[\s;,|])(?:cau\s*)?(\d{1,3})\s*[.:)\-–=]?\s*([A-F])(?=$|[\s;,.|)])/gi;
+    lines.forEach(function (l, idx) {
+      if (used[idx]) return;
+      var t = plain(l);
+      if (!t || /^bai\b/.test(t)) return;
+      var found = [];
+      var m;
+      PAIR.lastIndex = 0;
+      while ((m = PAIR.exec(t))) found.push({ n: parseInt(m[1], 10), a: m[2].toUpperCase(), len: m[0].length });
+      if (!found.length) return;
+      var consumed = found.reduce(function (s2, f) { return s2 + f.len; }, 0);
+      var total = t.replace(/\s+/g, "").length;
+      var ratio = consumed ? (found.reduce(function (s2, f) { return s2 + String(f.n).length + 1; }, 0)) / total : 0;
+      if ((found.length >= 2 && ratio >= 0.6) || (found.length === 1 && ratio >= 0.9)) {
+        found.forEach(function (f) { res.mcq[f.n] = f.a; });
+        used[idx] = true;
+      }
+    });
+
+    // c) dãy chữ không có số: "Đáp án: A B C D A..."
+    lines.forEach(function (l, idx) {
+      if (used[idx]) return;
+      var m = plain(l).match(/^dap an(?: trac nghiem)?\s*[:\-]?\s*([a-f](?:[\s,;.\-–]*[a-f]){2,})\s*$/);
+      if (!m) return;
+      m[1].replace(/[^a-f]/g, "").toUpperCase().split("").forEach(function (ch, k) {
+        if (!res.mcq[k + 1]) res.mcq[k + 1] = ch;
+      });
+      used[idx] = true;
+    });
+
+    // d) lời giải tự luận: từ dòng "Bài n" đến dòng "Bài n+1" / "Lưu ý"
+    var curN = 0;
+    var buf = [];
+    function closeBlock() {
+      if (curN && buf.length) res.solutions[curN] = buf.join("\n").trim();
+      buf = [];
+    }
+    lines.forEach(function (l, idx) {
+      var t = plain(l);
+      var m = t.match(/^bai\s*(\d+)\b/);
+      if (m) { closeBlock(); curN = parseInt(m[1], 10); var rest = l.trim().replace(/^[^\s]+\s*\d+\s*[.:)]?\s*(\([^)]*\))?\s*/i, "").trim(); if (rest) buf.push(rest.replace(/\t+/g, " — ")); return; }
+      if (/^luu y\b/.test(t) || /^(ii|iii|iv|v)\s*[.)]\s*phan/.test(t)) { closeBlock(); curN = 0; return; }
+      if (!curN || used[idx] || !t) return;
+      buf.push(l.trim().replace(/\t+/g, " — "));
+    });
+    closeBlock();
+    return res;
   }
 
   var TEMPLATE_TEXT =
@@ -440,6 +548,7 @@
     fileChipsHtml: fileChipsHtml,
     filterPickedFiles: filterPickedFiles,
     parseQuestionText: parseQuestionText,
+    parseAnswerKey: parseAnswerKey,
     normalizeShort: normalizeShort,
     checkShortAnswer: checkShortAnswer,
     questionStats: questionStats,
