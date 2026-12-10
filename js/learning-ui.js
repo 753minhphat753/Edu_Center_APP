@@ -496,6 +496,7 @@
         (hasPaper ? "<section class='runner-paper'>" + paperPaneHtml(paper) + "</section>" : "") +
         "<section class='runner-sheet'>" +
           scoreSummaryHtml(ass, sub) +
+          (canRedo ? "<div class='result-redo-top'><button type='button' class='btn btn-primary btn-sm' data-result-redo='1'>Làm lại bài</button><span class='muted'>Bài mới sẽ thay bài đã nộp.</span></div>" : "") +
           feedbackHtml(sub) +
           (!showKey ? "<div class='alert-inline alert-info'>" + ((ass.showAnswers || "after-submit") === "never" ? "Giáo viên không công bố đáp án cho bài này." : "Đáp án sẽ hiện sau khi giáo viên chấm xong.") + "</div>" : "") +
           (hasQuestions ? "<div class='runner-section-title'>Bài làm của em</div>" +
@@ -508,14 +509,13 @@
     var body = CLP.openFocus("Kết quả: " + ass.title, html, { onClose: opts.onClose });
     mountPaper(body, paper);
     mountWorkFiles(body);
-    var redo = body.querySelector("#result-redo");
-    if (redo) {
+    body.querySelectorAll("#result-redo, [data-result-redo]").forEach(function (redo) {
       redo.addEventListener("click", function () {
         if (sub.status === "graded" && !sub.autoGraded && !window.confirm("Bài này giáo viên đã chấm. Làm lại sẽ thay bài cũ và cần giáo viên chấm lại. Tiếp tục?")) return;
         CLP.closeFocus(true);
         if (typeof opts.onRedo === "function") opts.onRedo();
       });
-    }
+    });
   }
 
   window.CLP_LEARN_UI = {

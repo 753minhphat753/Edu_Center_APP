@@ -169,7 +169,8 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
       var due = L.dueInfo(a);
       var action = !sub
         ? "<button type='button' class='btn btn-primary' data-sh-do='" + esc(a.id) + "'>Làm bài</button>"
-        : "<button type='button' class='btn btn-outline' data-sh-result='" + esc(a.id) + "'>Xem kết quả</button>";
+        : "<button type='button' class='btn btn-outline' data-sh-result='" + esc(a.id) + "'>Xem kết quả</button>" +
+          (a.allowResubmit !== false ? "<button type='button' class='btn btn-outline btn-sm' data-sh-redo='" + esc(a.id) + "'>Làm lại</button>" : "");
       return "<div class='hw-card" + (!sub && due.overdue ? " is-overdue" : "") + "'>" +
         "<div class='hw-main'>" +
           "<div class='hw-title'>" + esc(a.title) + "</div>" +
@@ -234,6 +235,17 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
     function findAss(id) { return CLP.data.assignments.find(function (a) { return a.id === id; }); }
     container.querySelectorAll("[data-sh-do]").forEach(function (b) {
       b.addEventListener("click", function () { startAssignment(CLP, student, findAss(b.getAttribute("data-sh-do"))); });
+    });
+    container.querySelectorAll("[data-sh-redo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var ass = findAss(b.getAttribute("data-sh-redo"));
+        var sub = L.getSubmission(student.id, ass.id);
+        var msg = sub && sub.status === "graded" && !sub.autoGraded
+          ? "Bài này thầy cô đã chấm. Làm lại sẽ thay bài cũ và cần thầy cô chấm lại. Tiếp tục?"
+          : "Làm lại bài này? Bài mới sẽ thay bài đã nộp.";
+        if (!window.confirm(msg)) return;
+        startAssignment(CLP, student, ass);
+      });
     });
     container.querySelectorAll("[data-sh-result]").forEach(function (b) {
       b.addEventListener("click", function () { showResult(CLP, student, findAss(b.getAttribute("data-sh-result"))); });
