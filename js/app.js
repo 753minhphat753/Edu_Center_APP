@@ -31,6 +31,28 @@
         if (!merged.students.some(function (x) { return x.id === s.id; })) merged.students.push(Object.assign({}, s));
       });
     }
+    // Bổ sung lớp mới (vd. Toán 7, 8, 9) và lịch dạy tuần của chúng cho dữ liệu cũ
+    if (Array.isArray(merged.classes)) {
+      defaultData.classes.forEach(function (c) {
+        if (!merged.classes.some(function (x) { return x.id === c.id; })) merged.classes.push(Object.assign({}, c));
+      });
+    }
+    var tpl = merged.attendance && merged.attendance.teacherWeeklyTemplates;
+    if (Array.isArray(tpl) && tpl !== defaultData.attendance.teacherWeeklyTemplates) {
+      merged.attendance.teacherWeeklyTemplates = tpl.slice();
+      defaultData.attendance.teacherWeeklyTemplates.forEach(function (t) {
+        if (!tpl.some(function (x) { return x.id === t.id; })) merged.attendance.teacherWeeklyTemplates.push(Object.assign({}, t));
+      });
+    }
+    // Chuyển một lần: chia hocsinh1..5 vào 5 lớp (6A, 6B, 7, 8, 9), mỗi lớp một em
+    merged.migrations = Object.assign({}, merged.migrations);
+    if (!merged.migrations.classes6to9 && Array.isArray(merged.students)) {
+      var moveTo = { HS02: "LOP_TOAN_6A", HS03: "LOP_TOAN_6B", HS04: "LOP_TOAN_7", HS05: "LOP_TOAN_8", HS06: "LOP_TOAN_9" };
+      merged.students = merged.students.map(function (s) {
+        return moveTo[s.id] ? Object.assign({}, s, { classId: moveTo[s.id] }) : s;
+      });
+      merged.migrations.classes6to9 = true;
+    }
     ["materials", "assignments", "studentSubmissions", "teacherNotes", "parentFeedbacks", "announcements", "students", "parents", "classes", "teachers"].forEach(function (k) {
       if (!Array.isArray(merged[k])) merged[k] = (defaultData[k] || []).slice();
     });
@@ -740,7 +762,7 @@
       var centerLabel = document.getElementById("center-name-label");
       if (centerLabel) {
         var activeTeacher = this.getActiveTeacher();
-        centerLabel.textContent = "Nền tảng học tập • Khối Lớp 6 • GV: " + (activeTeacher ? activeTeacher.name : "");
+        centerLabel.textContent = "Nền tảng học tập • Toán Lớp 6 – 9 • GV: " + (activeTeacher ? activeTeacher.name : "");
       }
       var sess = this.state.session;
       var userBox = document.getElementById("user-box");

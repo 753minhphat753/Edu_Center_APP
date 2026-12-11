@@ -94,6 +94,36 @@
         schedule: "Thứ 4 & Thứ 7 (18:00 - 19:30)",
         room: "Phòng 6B1",
         hoursPerSession: 1.5
+      },
+      {
+        id: "LOP_TOAN_7",
+        branchId: "CN_01",
+        name: "Toán 7",
+        subject: "Toán",
+        teacherId: "GV01",
+        schedule: "Thứ 2 & Thứ 6 (17:30 - 19:00)",
+        room: "Phòng 7A1",
+        hoursPerSession: 1.5
+      },
+      {
+        id: "LOP_TOAN_8",
+        branchId: "CN_01",
+        name: "Toán 8",
+        subject: "Toán",
+        teacherId: "GV01",
+        schedule: "Thứ 3 & Thứ 5 (19:15 - 20:45)",
+        room: "Phòng 8A1",
+        hoursPerSession: 1.5
+      },
+      {
+        id: "LOP_TOAN_9",
+        branchId: "CN_01",
+        name: "Toán 9",
+        subject: "Toán",
+        teacherId: "GV01",
+        schedule: "Thứ 4 & Thứ 7 (19:45 - 21:15)",
+        room: "Phòng 9A1",
+        hoursPerSession: 1.5
       }
     ],
 
@@ -106,7 +136,7 @@
         subject: "Toán",
         phone: "",
         email: "",
-        note: "Giáo viên phụ trách khối Lớp 6"
+        note: "Giáo viên phụ trách Toán khối 6 - 9"
       }
     ],
 
@@ -114,10 +144,10 @@
     students: [
       { id: "HS01", name: "Học sinh Demo", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
       { id: "HS02", name: "Học sinh 1", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS03", name: "Học sinh 2", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS04", name: "Học sinh 3", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS05", name: "Học sinh 4", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS06", name: "Học sinh 5", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 }
+      { id: "HS03", name: "Học sinh 2", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS04", name: "Học sinh 3", classId: "LOP_TOAN_7", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS05", name: "Học sinh 4", classId: "LOP_TOAN_8", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS06", name: "Học sinh 5", classId: "LOP_TOAN_9", school: "", phone: "", completionRate: 0, avgScore: 0 }
     ],
 
     parents: [],
@@ -130,7 +160,7 @@
     parentFeedbacks: [],
     announcements: [],
 
-    // 8. CHẤM CÔNG & LỊCH DẠY (lịch tuần lấy theo thời khóa biểu của 2 lớp)
+    // 8. CHẤM CÔNG & LỊCH DẠY (lịch tuần lấy theo thời khóa biểu của các lớp)
     attendance: {
       months: [
         { key: curMonthKey, label: monthLabelOf(todayDate) + " (Hiện tại)", sampleDays: daysOfMonth(todayDate, todayDate.getDate()) },
@@ -141,7 +171,13 @@
         { id: "WK01", teacherId: "GV01", weekday: 2, classId: "LOP_TOAN_6A", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 6A1", lessonTitle: "" },
         { id: "WK02", teacherId: "GV01", weekday: 4, classId: "LOP_TOAN_6A", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 6A1", lessonTitle: "" },
         { id: "WK03", teacherId: "GV01", weekday: 3, classId: "LOP_TOAN_6B", timeSlot: "18:00 - 19:30", hours: 1.5, room: "Phòng 6B1", lessonTitle: "" },
-        { id: "WK04", teacherId: "GV01", weekday: 6, classId: "LOP_TOAN_6B", timeSlot: "18:00 - 19:30", hours: 1.5, room: "Phòng 6B1", lessonTitle: "" }
+        { id: "WK04", teacherId: "GV01", weekday: 6, classId: "LOP_TOAN_6B", timeSlot: "18:00 - 19:30", hours: 1.5, room: "Phòng 6B1", lessonTitle: "" },
+        { id: "WK05", teacherId: "GV01", weekday: 1, classId: "LOP_TOAN_7", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 7A1", lessonTitle: "" },
+        { id: "WK06", teacherId: "GV01", weekday: 5, classId: "LOP_TOAN_7", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 7A1", lessonTitle: "" },
+        { id: "WK07", teacherId: "GV01", weekday: 2, classId: "LOP_TOAN_8", timeSlot: "19:15 - 20:45", hours: 1.5, room: "Phòng 8A1", lessonTitle: "" },
+        { id: "WK08", teacherId: "GV01", weekday: 4, classId: "LOP_TOAN_8", timeSlot: "19:15 - 20:45", hours: 1.5, room: "Phòng 8A1", lessonTitle: "" },
+        { id: "WK09", teacherId: "GV01", weekday: 3, classId: "LOP_TOAN_9", timeSlot: "19:45 - 21:15", hours: 1.5, room: "Phòng 9A1", lessonTitle: "" },
+        { id: "WK10", teacherId: "GV01", weekday: 6, classId: "LOP_TOAN_9", timeSlot: "19:45 - 21:15", hours: 1.5, room: "Phòng 9A1", lessonTitle: "" }
       ],
       customScheduleOverrides: [],
       trainingEvents: [],

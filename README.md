@@ -16,10 +16,10 @@
    | Giáo viên | `giaovien` | `trungnam123` |
    | Học sinh | `hocsinh` | `trungnam123` |
    | Học sinh 1 (Toán 6A) | `hocsinh1` | `trungnam123` |
-   | Học sinh 2 (Toán 6A) | `hocsinh2` | `trungnam123` |
-   | Học sinh 3 (Toán 6A) | `hocsinh3` | `trungnam123` |
-   | Học sinh 4 (Toán 6B) | `hocsinh4` | `trungnam123` |
-   | Học sinh 5 (Toán 6B) | `hocsinh5` | `trungnam123` |
+   | Học sinh 2 (Toán 6B) | `hocsinh2` | `trungnam123` |
+   | Học sinh 3 (Toán 7) | `hocsinh3` | `trungnam123` |
+   | Học sinh 4 (Toán 8) | `hocsinh4` | `trungnam123` |
+   | Học sinh 5 (Toán 9) | `hocsinh5` | `trungnam123` |
 
 3. Chức năng chính:
    - **Giáo viên → Học liệu**: đăng tệp bài giảng (PDF, Word .docx, Ảnh; chọn được nhiều tệp) cho từng lớp và ngày dạy. Bấm **Mở xem** để trình chiếu toàn màn hình khi giảng, **Tải xuống** để dùng lại, **Dùng lại** để giao cho lớp hoặc năm học khác. Có thống kê số học sinh đã xem lại.
