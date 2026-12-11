@@ -9,7 +9,7 @@
 
   var DEFAULT_URL = "https://trungnam-ai-tutor.dangminhphat753.workers.dev/";
   var URL_KEY = "CLP_AI_TUTOR_URL";
-  var HINT_LIMIT = 5; // số lượt hỏi tối đa mỗi lần mở bài
+  var HINT_LIMIT = 15; // số lượt hỏi tối đa mỗi lần mở bài
 
   function getUrl() {
     try { return window.localStorage.getItem(URL_KEY) || DEFAULT_URL; } catch (e) { return DEFAULT_URL; }
@@ -158,28 +158,92 @@
     });
   }
 
-  /* Gắn khung chat vào cuối phiếu làm bài. container: phần tử .runner-sheet */
+  /* Nút trợ lý AI nổi ở góc dưới bên phải; bấm vào mở khung chat nhỏ
+     nằm trên cột phiếu trả lời (bên phải), không che đề.
+     container: phần tử .runner-sheet (trong cửa sổ làm bài) */
   function mount(container, ass) {
     if (!container || ass.aiHint === false) return;
     var history = [];
     var used = 0;
     var ctxPromise = null; // đọc file một lần, dùng lại cho các lượt hỏi
+    var host = container.closest(".focus-body") || container.parentNode;
+
+    var fab = document.createElement("button");
+    fab.type = "button";
+    fab.className = "ai-fab";
+    fab.setAttribute("aria-expanded", "false");
+    fab.setAttribute("aria-controls", "ai-panel");
+    fab.title = "Hỏi trợ lý AI";
+    fab.innerHTML = "<span class='ai-fab-icon' aria-hidden='true'>💬</span><span class='ai-fab-text'>Hỏi AI</span>";
+
     var box = document.createElement("div");
-    box.className = "ai-tutor";
+    box.className = "ai-tutor ai-panel hidden";
+    box.id = "ai-panel";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Trợ lý AI gợi ý");
     box.innerHTML =
-      "<div class='runner-section-title'>Trợ lý AI gợi ý</div>" +
-      "<p class='runner-hint'>Hỏi khi em bị kẹt. Trợ lý chỉ gợi ý từng bước, không cho đáp án. Tối đa " + HINT_LIMIT + " lượt.</p>" +
-      "<div class='ai-log' id='ai-log'></div>" +
+      "<div class='ai-panel-head'>" +
+        "<div><div class='ai-panel-title'>Trợ lý AI gợi ý</div>" +
+        "<div class='ai-panel-sub' id='ai-left'></div></div>" +
+        "<button type='button' class='ai-panel-close' id='ai-close' title='Thu nhỏ'>✕</button>" +
+      "</div>" +
+      "<div class='ai-log' id='ai-log'>" +
+        "<div class='ai-msg ai-bot'>Chào em! Khi bị kẹt ở câu nào, em cứ hỏi nhé. Trợ lý chỉ gợi ý từng bước, không cho đáp án.</div>" +
+      "</div>" +
       "<div class='ai-form'>" +
         "<input type='text' id='ai-input' placeholder='Em đang vướng ở câu nào?' maxlength='500' />" +
-        "<button type='button' class='btn btn-outline' id='ai-send'>Gửi</button>" +
+        "<button type='button' class='btn btn-primary' id='ai-send'>Gửi</button>" +
       "</div>";
-    var footer = container.querySelector(".runner-footer");
-    container.insertBefore(box, footer || null);
+
+    host.appendChild(box);
+    host.appendChild(fab);
 
     var log = box.querySelector("#ai-log");
     var input = box.querySelector("#ai-input");
     var send = box.querySelector("#ai-send");
+    var left = box.querySelector("#ai-left");
+
+    function updateLeft() {
+      var n = Math.max(0, HINT_LIMIT - used);
+      left.textContent = "Còn " + n + "/" + HINT_LIMIT + " lượt hỏi";
+    }
+
+    // Đặt khung chat khớp với cột phiếu trả lời để không che đề
+    function place() {
+      var r = container.getBoundingClientRect();
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var right = Math.max(12, vw - r.right);
+      var width = Math.min(420, Math.max(280, r.width - 8));
+      if (width > vw - 24) width = vw - 24;
+      box.style.right = right + "px";
+      box.style.width = width + "px";
+      fab.style.right = right + "px";
+    }
+
+    function setOpen(open) {
+      box.classList.toggle("hidden", !open);
+      fab.classList.toggle("is-open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        place();
+        log.scrollTop = log.scrollHeight;
+        input.focus();
+      }
+    }
+
+    fab.addEventListener("click", function () { setOpen(box.classList.contains("hidden")); });
+    box.querySelector("#ai-close").addEventListener("click", function () { setOpen(false); fab.focus(); });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.stopPropagation(); setOpen(false); fab.focus(); }
+    });
+    function onResize() {
+      if (!document.body.contains(box)) { window.removeEventListener("resize", onResize); document.removeEventListener("fullscreenchange", onResize); return; }
+      place();
+    }
+    window.addEventListener("resize", onResize);
+    document.addEventListener("fullscreenchange", onResize);
+    place();
+    updateLeft();
 
     function add(role, text) {
       var d = document.createElement("div");
@@ -195,6 +259,7 @@
       if (!text || send.disabled) return;
       if (used >= HINT_LIMIT) { add("bot", "Em đã dùng hết lượt gợi ý cho bài này rồi."); return; }
       used++;
+      updateLeft();
       input.value = "";
       add("user", text);
       var wait = add("bot", "Đang suy nghĩ...");
@@ -207,17 +272,19 @@
       ctxPromise.then(function (ctx) {
         wait.textContent = "Đang suy nghĩ...";
         return ask({
-          messages: history.slice(-20),
-          context: Object.assign({}, ctx, { hintCount: used })
+          messages: history.slice(-30),
+          context: Object.assign({}, ctx, { hintCount: used, hintLimit: HINT_LIMIT })
         });
       }).then(function (reply) {
         wait.textContent = reply || "(Không có phản hồi)";
         history.push({ role: "model", text: reply });
+        log.scrollTop = log.scrollHeight;
       }).catch(function (err) {
         used--;
+        updateLeft();
         history.pop();
         wait.textContent = err && err.message ? err.message : "Không kết nối được trợ lý AI.";
-      }).then(function () { send.disabled = false; });
+      }).then(function () { send.disabled = false; input.focus(); });
     }
 
     send.addEventListener("click", submit);

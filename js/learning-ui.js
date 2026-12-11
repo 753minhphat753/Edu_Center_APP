@@ -81,7 +81,9 @@
     return tabs + "<div data-paper-view></div>";
   }
 
-  function mountPaper(root, files) {
+  // opts.wholePage: nút "Toàn màn hình" phóng to cả cửa sổ làm bài (đề + phiếu trả lời chia đôi)
+  function mountPaper(root, files, opts) {
+    opts = opts || {};
     var CLP = C();
     var view = root.querySelector("[data-paper-view]");
     if (!view || !files.length) return;
@@ -89,7 +91,8 @@
       root.querySelectorAll("[data-paper-tab]").forEach(function (b) {
         b.classList.toggle("active", Number(b.getAttribute("data-paper-tab")) === idx);
       });
-      window.CLP_STORAGE.mountFilePreview(view, files[idx].fileId, CLP.data, CLP.esc.bind(CLP));
+      window.CLP_STORAGE.mountFilePreview(view, files[idx].fileId, CLP.data, CLP.esc.bind(CLP),
+        opts.wholePage ? { fullscreenTarget: document.getElementById("focus-overlay") } : null);
     }
     root.querySelectorAll("[data-paper-tab]").forEach(function (b) {
       b.addEventListener("click", function () { show(Number(b.getAttribute("data-paper-tab"))); });
@@ -286,7 +289,7 @@
       }
     });
 
-    mountPaper(body, paper);
+    mountPaper(body, paper, { wholePage: true });
     if (opts.preview) return;
     if (window.CLP_AI && ass.aiHint !== false && (hasPaper || ass.solutionFile || questions.length)) CLP_AI.mount(body.querySelector(".runner-sheet"), ass);
 
@@ -581,7 +584,7 @@
         "</section>" +
       "</div>";
     var body = CLP.openFocus("Kết quả: " + ass.title, html, { onClose: opts.onClose });
-    mountPaper(body, paper);
+    mountPaper(body, paper, { wholePage: true });
     mountWorkFiles(body);
     body.querySelectorAll("#result-redo, [data-result-redo]").forEach(function (redo) {
       redo.addEventListener("click", function () {

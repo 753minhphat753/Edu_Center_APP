@@ -674,6 +674,18 @@
     return "other";
   }
 
+  // Đổi chữ nút "Toàn màn hình" <-> "Thoát toàn màn hình" theo trạng thái thật
+  function syncFullscreenButtons() {
+    var on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    document.querySelectorAll("[data-preview-full]").forEach(function (b) {
+      b.textContent = on ? "Thoát toàn màn hình" : "Toàn màn hình";
+    });
+  }
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("fullscreenchange", syncFullscreenButtons);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenButtons);
+  }
+
   // Gắn trình xem tệp thật vào một vùng HTML.
   // options.toolbar (mặc định true): hiện thanh tên tệp + nút Tải xuống + Toàn màn hình
   function mountFilePreview(targetEl, fileId, dataRef, escFn, options) {
@@ -724,15 +736,18 @@
       var fullBtn = targetEl.querySelector("[data-preview-full]");
       if (fullBtn) {
         fullBtn.addEventListener("click", function () {
-          var v = targetEl.querySelector(".file-viewer") || targetEl;
-          if (document.fullscreenElement) {
-            document.exitFullscreen();
+          // options.fullscreenTarget: phóng to cả trang (vd. đề + phiếu trả lời) thay vì chỉ khung xem tệp
+          var v = options.fullscreenTarget || targetEl.querySelector(".file-viewer") || targetEl;
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
           } else if (v.requestFullscreen) {
             v.requestFullscreen().catch(function () {});
           } else if (v.webkitRequestFullscreen) {
             v.webkitRequestFullscreen();
           }
         });
+        syncFullscreenButtons();
       }
 
       if (kind === "text") {
