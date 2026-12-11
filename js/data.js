@@ -2,8 +2,8 @@
    DỮ LIỆU KHỞI TẠO - HỆ THỐNG DẠY THÊM CHẤT LƯỢNG TRUNG NAM
    ----------------------------------------------------------------------------
    - Đã xóa toàn bộ dữ liệu mẫu (học liệu, bài tập, bài nộp, nhận xét...).
-   - Chỉ giữ cấu hình nền: trung tâm, cơ sở, giáo viên, 2 lớp Toán 6
-     và các tài khoản demo (Quản lý / Giáo viên / 6 Học sinh).
+   - Chỉ giữ cấu hình nền: trung tâm, cơ sở, giáo viên, 4 lớp Toán 6, 7, 8, 9
+     và các tài khoản demo (Quản lý / Giáo viên / 4 Học sinh, mỗi khối một em).
    - Muốn đổi mật khẩu demo: sửa mục "accounts" bên dưới.
    ============================================================================ */
 
@@ -56,12 +56,10 @@
     accounts: [
       { username: "quanly", password: "trungnam123", role: "admin", refId: "CN_01", displayName: "Ban Quản lý Trung Nam" },
       { username: "giaovien", password: "trungnam123", role: "teacher", refId: "GV01", displayName: "Thầy Đặng Minh Phát" },
-      { username: "hocsinh", password: "trungnam123", role: "student", refId: "HS01", displayName: "Học sinh Demo" },
-      { username: "hocsinh1", password: "trungnam123", role: "student", refId: "HS02", displayName: "Học sinh 1" },
-      { username: "hocsinh2", password: "trungnam123", role: "student", refId: "HS03", displayName: "Học sinh 2" },
-      { username: "hocsinh3", password: "trungnam123", role: "student", refId: "HS04", displayName: "Học sinh 3" },
-      { username: "hocsinh4", password: "trungnam123", role: "student", refId: "HS05", displayName: "Học sinh 4" },
-      { username: "hocsinh5", password: "trungnam123", role: "student", refId: "HS06", displayName: "Học sinh 5" }
+      { username: "hocsinh6", password: "trungnam123", role: "student", refId: "HS01", displayName: "Học sinh lớp 6" },
+      { username: "hocsinh7", password: "trungnam123", role: "student", refId: "HS04", displayName: "Học sinh lớp 7" },
+      { username: "hocsinh8", password: "trungnam123", role: "student", refId: "HS05", displayName: "Học sinh lớp 8" },
+      { username: "hocsinh9", password: "trungnam123", role: "student", refId: "HS06", displayName: "Học sinh lớp 9" }
     ],
 
     demoUsers: {
@@ -78,21 +76,11 @@
       {
         id: "LOP_TOAN_6A",
         branchId: "CN_01",
-        name: "Toán 6A (Nền tảng)",
+        name: "Toán 6",
         subject: "Toán",
         teacherId: "GV01",
         schedule: "Thứ 3 & Thứ 5 (17:30 - 19:00)",
         room: "Phòng 6A1",
-        hoursPerSession: 1.5
-      },
-      {
-        id: "LOP_TOAN_6B",
-        branchId: "CN_01",
-        name: "Toán 6B (Khá - Giỏi)",
-        subject: "Toán",
-        teacherId: "GV01",
-        schedule: "Thứ 4 & Thứ 7 (18:00 - 19:30)",
-        room: "Phòng 6B1",
         hoursPerSession: 1.5
       },
       {
@@ -140,14 +128,12 @@
       }
     ],
 
-    // 6. HỌC SINH (mỗi học sinh gắn với 1 tài khoản "hocsinh…" ở mục accounts)
+    // 6. HỌC SINH (mỗi khối một em, gắn với tài khoản "hocsinh6…9" ở mục accounts)
     students: [
-      { id: "HS01", name: "Học sinh Demo", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS02", name: "Học sinh 1", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS03", name: "Học sinh 2", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS04", name: "Học sinh 3", classId: "LOP_TOAN_7", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS05", name: "Học sinh 4", classId: "LOP_TOAN_8", school: "", phone: "", completionRate: 0, avgScore: 0 },
-      { id: "HS06", name: "Học sinh 5", classId: "LOP_TOAN_9", school: "", phone: "", completionRate: 0, avgScore: 0 }
+      { id: "HS01", name: "Học sinh lớp 6", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS04", name: "Học sinh lớp 7", classId: "LOP_TOAN_7", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS05", name: "Học sinh lớp 8", classId: "LOP_TOAN_8", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS06", name: "Học sinh lớp 9", classId: "LOP_TOAN_9", school: "", phone: "", completionRate: 0, avgScore: 0 }
     ],
 
     parents: [],
@@ -170,8 +156,6 @@
       teacherWeeklyTemplates: [
         { id: "WK01", teacherId: "GV01", weekday: 2, classId: "LOP_TOAN_6A", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 6A1", lessonTitle: "" },
         { id: "WK02", teacherId: "GV01", weekday: 4, classId: "LOP_TOAN_6A", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 6A1", lessonTitle: "" },
-        { id: "WK03", teacherId: "GV01", weekday: 3, classId: "LOP_TOAN_6B", timeSlot: "18:00 - 19:30", hours: 1.5, room: "Phòng 6B1", lessonTitle: "" },
-        { id: "WK04", teacherId: "GV01", weekday: 6, classId: "LOP_TOAN_6B", timeSlot: "18:00 - 19:30", hours: 1.5, room: "Phòng 6B1", lessonTitle: "" },
         { id: "WK05", teacherId: "GV01", weekday: 1, classId: "LOP_TOAN_7", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 7A1", lessonTitle: "" },
         { id: "WK06", teacherId: "GV01", weekday: 5, classId: "LOP_TOAN_7", timeSlot: "17:30 - 19:00", hours: 1.5, room: "Phòng 7A1", lessonTitle: "" },
         { id: "WK07", teacherId: "GV01", weekday: 2, classId: "LOP_TOAN_8", timeSlot: "19:15 - 20:45", hours: 1.5, room: "Phòng 8A1", lessonTitle: "" },

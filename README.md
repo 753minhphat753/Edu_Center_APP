@@ -8,18 +8,18 @@
 
 1. **Bấm đúp chuột vào file `index.html`** (Chrome, Edge, Firefox, Safari).
    Xem file Word, đọc chữ từ file .docx và hiển thị PDF trên điện thoại cần có Internet (thư viện tải từ CDN khi cần).
-2. Đăng nhập bằng một trong 3 tài khoản demo (sửa trong `js/data.js`, mục `accounts`):
+2. Đăng nhập bằng một trong các tài khoản demo (sửa trong `js/data.js`, mục `accounts`):
 
    | Vai trò | Tên đăng nhập | Mật khẩu |
    |---|---|---|
    | Quản lý | `quanly` | `trungnam123` |
    | Giáo viên | `giaovien` | `trungnam123` |
-   | Học sinh | `hocsinh` | `trungnam123` |
-   | Học sinh 1 (Toán 6A) | `hocsinh1` | `trungnam123` |
-   | Học sinh 2 (Toán 6B) | `hocsinh2` | `trungnam123` |
-   | Học sinh 3 (Toán 7) | `hocsinh3` | `trungnam123` |
-   | Học sinh 4 (Toán 8) | `hocsinh4` | `trungnam123` |
-   | Học sinh 5 (Toán 9) | `hocsinh5` | `trungnam123` |
+   | Học sinh lớp 6 (Toán 6) | `hocsinh6` | `trungnam123` |
+   | Học sinh lớp 7 (Toán 7) | `hocsinh7` | `trungnam123` |
+   | Học sinh lớp 8 (Toán 8) | `hocsinh8` | `trungnam123` |
+   | Học sinh lớp 9 (Toán 9) | `hocsinh9` | `trungnam123` |
+
+   Mỗi học sinh chỉ thấy học liệu và bài tập giao cho lớp của mình.
 
 3. Chức năng chính:
    - **Giáo viên → Học liệu**: đăng tệp bài giảng (PDF, Word .docx, Ảnh; chọn được nhiều tệp) cho từng lớp và ngày dạy. Bấm **Mở xem** để trình chiếu toàn màn hình khi giảng, **Tải xuống** để dùng lại, **Dùng lại** để giao cho lớp hoặc năm học khác. Có thống kê số học sinh đã xem lại.

@@ -139,7 +139,8 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
     if (un) un.addEventListener("change", function () { f.unseen = un.checked; CLP.renderCurrent(); });
     container.querySelectorAll("[data-sl-open]").forEach(function (b) {
       b.addEventListener("click", function () {
-        var m = CLP.data.materials.find(function (x) { return x.id === b.getAttribute("data-sl-open"); });
+        // Chỉ mở học liệu của lớp em đang học
+        var m = L.materialsForClass(student.classId).find(function (x) { return x.id === b.getAttribute("data-sl-open"); });
         if (m) openLesson(CLP, student, m);
       });
     });
@@ -232,13 +233,15 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
     container.querySelectorAll("[data-sh-tab]").forEach(function (b) {
       b.addEventListener("click", function () { CLP.state.shTab = b.getAttribute("data-sh-tab"); CLP.renderCurrent(); });
     });
-    function findAss(id) { return CLP.data.assignments.find(function (a) { return a.id === id; }); }
+    // Chỉ mở bài tập giao cho lớp em đang học
+    function findAss(id) { return L.assignmentsForClass(student.classId).find(function (a) { return a.id === id; }); }
     container.querySelectorAll("[data-sh-do]").forEach(function (b) {
-      b.addEventListener("click", function () { startAssignment(CLP, student, findAss(b.getAttribute("data-sh-do"))); });
+      b.addEventListener("click", function () { var ass = findAss(b.getAttribute("data-sh-do")); if (ass) startAssignment(CLP, student, ass); });
     });
     container.querySelectorAll("[data-sh-redo]").forEach(function (b) {
       b.addEventListener("click", function () {
         var ass = findAss(b.getAttribute("data-sh-redo"));
+        if (!ass) return;
         var sub = L.getSubmission(student.id, ass.id);
         var msg = sub && sub.status === "graded" && !sub.autoGraded
           ? "Bài này thầy cô đã chấm. Làm lại sẽ thay bài cũ và cần thầy cô chấm lại. Tiếp tục?"
@@ -248,7 +251,7 @@ window.CLP_VIEWS = window.CLP_VIEWS || {};
       });
     });
     container.querySelectorAll("[data-sh-result]").forEach(function (b) {
-      b.addEventListener("click", function () { showResult(CLP, student, findAss(b.getAttribute("data-sh-result"))); });
+      b.addEventListener("click", function () { var ass = findAss(b.getAttribute("data-sh-result")); if (ass) showResult(CLP, student, ass); });
     });
   }
 

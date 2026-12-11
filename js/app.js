@@ -20,7 +20,7 @@
     if (!Array.isArray(merged.accounts) || !merged.accounts.length) {
       merged.accounts = defaultData.accounts.slice();
     } else {
-      // Bổ sung tài khoản mặc định mới (vd. hocsinh1..5) cho trình duyệt đã lưu dữ liệu cũ
+      // Bổ sung tài khoản mặc định mới (vd. hocsinh6..9) cho trình duyệt đã lưu dữ liệu cũ
       defaultData.accounts.forEach(function (a) {
         var exists = merged.accounts.some(function (x) { return x.username.toLowerCase() === a.username.toLowerCase(); });
         if (!exists) merged.accounts.push(Object.assign({}, a));
@@ -44,14 +44,40 @@
         if (!tpl.some(function (x) { return x.id === t.id; })) merged.attendance.teacherWeeklyTemplates.push(Object.assign({}, t));
       });
     }
-    // Chuyển một lần: chia hocsinh1..5 vào 5 lớp (6A, 6B, 7, 8, 9), mỗi lớp một em
+    // Chuyển một lần: mỗi khối một học sinh (hocsinh6..9), bỏ lớp 6B và các tài khoản cũ
     merged.migrations = Object.assign({}, merged.migrations);
-    if (!merged.migrations.classes6to9 && Array.isArray(merged.students)) {
-      var moveTo = { HS02: "LOP_TOAN_6A", HS03: "LOP_TOAN_6B", HS04: "LOP_TOAN_7", HS05: "LOP_TOAN_8", HS06: "LOP_TOAN_9" };
-      merged.students = merged.students.map(function (s) {
-        return moveTo[s.id] ? Object.assign({}, s, { classId: moveTo[s.id] }) : s;
+    if (!merged.migrations.onePerGrade) {
+      var REMOVED_CLASS = "LOP_TOAN_6B";
+      var oldUsers = ["hocsinh", "hocsinh1", "hocsinh2", "hocsinh3", "hocsinh4", "hocsinh5"];
+      if (Array.isArray(merged.accounts)) {
+        merged.accounts = merged.accounts.filter(function (a) {
+          return !(a.role === "student" && oldUsers.indexOf(String(a.username).toLowerCase()) !== -1);
+        });
+      }
+      if (Array.isArray(merged.students)) {
+        merged.students = merged.students.filter(function (s) {
+          return s.classId !== REMOVED_CLASS && s.id !== "HS02" && s.id !== "HS03";
+        }).map(function (s) {
+          var d = defaultData.students.find(function (x) { return x.id === s.id; });
+          return d ? Object.assign({}, s, { name: d.name, classId: d.classId }) : s;
+        });
+      }
+      if (Array.isArray(merged.classes)) {
+        merged.classes = merged.classes.filter(function (c) { return c.id !== REMOVED_CLASS; }).map(function (c) {
+          return c.id === "LOP_TOAN_6A" && /^Toán 6A/.test(c.name || "") ? Object.assign({}, c, { name: "Toán 6" }) : c;
+        });
+      }
+      (merged.assignments || []).forEach(function (a) {
+        if (Array.isArray(a.assignedClassIds)) a.assignedClassIds = a.assignedClassIds.filter(function (id) { return id !== REMOVED_CLASS; });
       });
-      merged.migrations.classes6to9 = true;
+      (merged.materials || []).forEach(function (m) {
+        if (Array.isArray(m.classIds)) m.classIds = m.classIds.filter(function (id) { return id !== REMOVED_CLASS; });
+        if (m.classId === REMOVED_CLASS) m.classId = (m.classIds && m.classIds[0]) || "";
+      });
+      if (merged.attendance && Array.isArray(merged.attendance.teacherWeeklyTemplates)) {
+        merged.attendance.teacherWeeklyTemplates = merged.attendance.teacherWeeklyTemplates.filter(function (t) { return t.classId !== REMOVED_CLASS; });
+      }
+      merged.migrations.onePerGrade = true;
     }
     ["materials", "assignments", "studentSubmissions", "teacherNotes", "parentFeedbacks", "announcements", "students", "parents", "classes", "teachers"].forEach(function (k) {
       if (!Array.isArray(merged[k])) merged[k] = (defaultData[k] || []).slice();
@@ -146,6 +172,8 @@
 
   // Phiên đăng nhập demo (lưu trên trình duyệt). Vai trò Phụ huynh tạm ẩn trong đợt này.
   var savedSession = (savedUi && savedUi.session && MENU_CONFIG[savedUi.session.role]) ? savedUi.session : null;
+  // Tài khoản đã bị xóa (vd. hocsinh1..5 cũ) thì đăng xuất
+  if (savedSession && !sessionData.accounts.some(function (a) { return a.username === savedSession.username && a.refId === savedSession.refId; })) savedSession = null;
   var initialRole = savedSession ? savedSession.role : "teacher";
   var initialScreen = MENU_CONFIG[initialRole].items[0].id;
   if (savedSession && savedUi.screen && MENU_CONFIG[initialRole].items.some(function (it) { return it.id === savedUi.screen; })) {
