@@ -942,6 +942,7 @@
       var body = document.getElementById("focus-body");
       body.innerHTML = bodyHtml;
       body.scrollTop = 0;
+      document.getElementById("focus-actions").innerHTML = "";
       // Trình xem PDF nhúng hay "giành" focus và kéo trang xuống khi tải xong:
       // giữ cửa sổ ở đầu trang trong vài giây đầu nếu người dùng chưa tự cuộn.
       var guard = { until: Date.now() + 3000, user: false };
@@ -972,6 +973,7 @@
       if (storage) storage.revokeActiveUrls();
       document.getElementById("focus-overlay").classList.add("hidden");
       document.getElementById("focus-body").innerHTML = "";
+      document.getElementById("focus-actions").innerHTML = "";
       document.body.classList.remove("focus-open");
       this._focusOpts = null;
       if (typeof opts.onClose === "function") opts.onClose();

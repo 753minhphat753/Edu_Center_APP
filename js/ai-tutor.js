@@ -158,8 +158,8 @@
     });
   }
 
-  /* Nút trợ lý AI nổi ở góc dưới bên phải; bấm vào mở khung chat nhỏ
-     nằm trên cột phiếu trả lời (bên phải), không che đề.
+  /* Nút "Hỏi AI" ở góc trên bên phải cửa sổ làm bài; bấm vào mở khung chat nhỏ
+     ở góc dưới, nằm trên cột phiếu trả lời (bên phải), không che đề.
      container: phần tử .runner-sheet (trong cửa sổ làm bài) */
   function mount(container, ass) {
     if (!container || ass.aiHint === false) return;
@@ -170,11 +170,11 @@
 
     var fab = document.createElement("button");
     fab.type = "button";
-    fab.className = "ai-fab";
+    fab.className = "btn btn-primary btn-sm ai-fab";
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-controls", "ai-panel");
     fab.title = "Hỏi trợ lý AI";
-    fab.innerHTML = "<span class='ai-fab-icon' aria-hidden='true'>💬</span><span class='ai-fab-text'>Hỏi AI</span>";
+    fab.innerHTML = "<span class='ai-fab-icon' aria-hidden='true'>💬</span> Hỏi AI";
 
     var box = document.createElement("div");
     box.className = "ai-tutor ai-panel hidden";
@@ -196,7 +196,9 @@
       "</div>";
 
     host.appendChild(box);
-    host.appendChild(fab);
+    var bar = document.getElementById("focus-actions");
+    if (bar) bar.insertBefore(fab, bar.firstChild);
+    else { fab.classList.add("ai-fab-float"); host.appendChild(fab); }
 
     var log = box.querySelector("#ai-log");
     var input = box.querySelector("#ai-input");
@@ -217,7 +219,7 @@
       if (width > vw - 24) width = vw - 24;
       box.style.right = right + "px";
       box.style.width = width + "px";
-      fab.style.right = right + "px";
+      if (!bar) fab.style.right = right + "px";
     }
 
     function setOpen(open) {

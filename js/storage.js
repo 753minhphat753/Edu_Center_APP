@@ -700,14 +700,16 @@
       }
       var kind = fileKind(rec.name, rec.type);
       var url = registerObjectUrl(rec.blob);
-      var toolbar = options.toolbar === false ? "" :
+      var actionsHtml =
+        (kind === "pdf" ? "<button type='button' class='btn btn-outline btn-sm' data-preview-open>Mở tab mới</button>" : "") +
+        "<button type='button' class='btn btn-outline btn-sm' data-preview-full>Toàn màn hình</button>" +
+        "<button type='button' class='btn btn-primary btn-sm' data-preview-dl title='Tải xuống " + escFn(rec.name) + " (" + formatBytes(rec.size) + ")'>Tải xuống</button>";
+      // options.toolbarHost: đặt các nút vào thanh có sẵn (vd. góc trên bên phải cửa sổ làm bài) cho gọn
+      var host = options.toolbarHost || null;
+      var toolbar = (options.toolbar === false || host) ? "" :
         "<div class='file-attached-bar'>" +
           "<div class='file-attached-name'><strong>" + escFn(rec.name) + "</strong> <span class='badge badge-gray'>" + formatBytes(rec.size) + "</span></div>" +
-          "<div class='file-attached-actions'>" +
-            (kind === "pdf" ? "<button type='button' class='btn btn-outline btn-sm' data-preview-open>Mở tab mới</button>" : "") +
-            "<button type='button' class='btn btn-outline btn-sm' data-preview-full>Toàn màn hình</button>" +
-            "<button type='button' class='btn btn-primary btn-sm' data-preview-dl>Tải xuống</button>" +
-          "</div>" +
+          "<div class='file-attached-actions'>" + actionsHtml + "</div>" +
         "</div>";
 
       var viewer = "";
@@ -728,12 +730,14 @@
       }
 
       targetEl.innerHTML = toolbar + viewer;
+      if (host) host.innerHTML = actionsHtml;
+      var btnRoot = host || targetEl;
 
-      var dlBtn = targetEl.querySelector("[data-preview-dl]");
+      var dlBtn = btnRoot.querySelector("[data-preview-dl]");
       if (dlBtn) dlBtn.addEventListener("click", function () { triggerDownload(rec.blob, rec.name); });
-      var openBtn = targetEl.querySelector("[data-preview-open]");
+      var openBtn = btnRoot.querySelector("[data-preview-open]");
       if (openBtn) openBtn.addEventListener("click", function () { window.open(url, "_blank"); });
-      var fullBtn = targetEl.querySelector("[data-preview-full]");
+      var fullBtn = btnRoot.querySelector("[data-preview-full]");
       if (fullBtn) {
         fullBtn.addEventListener("click", function () {
           // options.fullscreenTarget: phóng to cả trang (vd. đề + phiếu trả lời) thay vì chỉ khung xem tệp

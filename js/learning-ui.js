@@ -81,7 +81,21 @@
     return tabs + "<div data-paper-view></div>";
   }
 
-  // opts.wholePage: nút "Toàn màn hình" phóng to cả cửa sổ làm bài (đề + phiếu trả lời chia đôi)
+  // Chỗ đặt nút Mở tab mới / Toàn màn hình / Tải xuống: góc trên bên phải cửa sổ làm bài
+  function fileActionsHost() {
+    var bar = document.getElementById("focus-actions");
+    if (!bar) return null;
+    var host = bar.querySelector(".focus-file-actions");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "focus-file-actions";
+      bar.appendChild(host);
+    }
+    return host;
+  }
+
+  // opts.wholePage: nút "Toàn màn hình" phóng to cả cửa sổ làm bài (đề + phiếu trả lời chia đôi),
+  // các nút của tệp đề nằm ở góc trên bên phải
   function mountPaper(root, files, opts) {
     opts = opts || {};
     var CLP = C();
@@ -92,7 +106,7 @@
         b.classList.toggle("active", Number(b.getAttribute("data-paper-tab")) === idx);
       });
       window.CLP_STORAGE.mountFilePreview(view, files[idx].fileId, CLP.data, CLP.esc.bind(CLP),
-        opts.wholePage ? { fullscreenTarget: document.getElementById("focus-overlay") } : null);
+        opts.wholePage ? { fullscreenTarget: document.getElementById("focus-overlay"), toolbarHost: fileActionsHost() } : null);
     }
     root.querySelectorAll("[data-paper-tab]").forEach(function (b) {
       b.addEventListener("click", function () { show(Number(b.getAttribute("data-paper-tab"))); });
@@ -205,7 +219,8 @@
 
   // Danh sách câu, chia theo phần (I. Trắc nghiệm, II. Đúng/Sai, III. Trả lời ngắn, Tự luận) khi đề có nhiều phần
   var ROMAN = ["I", "II", "III", "IV", "V", "VI"];
-  function groupedQuestionsHtml(ass, render) {
+  function groupedQuestionsHtml(ass, render, gopts) {
+    gopts = gopts || {};
     var qs = ass.questions || [];
     var groups = [];
     qs.forEach(function (q) { if (groups.indexOf(q.kind) === -1) groups.push(q.kind); });
@@ -217,7 +232,7 @@
       if (multi && q.kind !== last) {
         last = q.kind;
         var hint = q.kind === "tf" ? "Chọn Đúng hoặc Sai cho " + (qs.some(function (x) { return x.kind === "tf" && L.tfCount(x) > 1; }) ? "từng ý." : "mỗi câu.") :
-          (q.kind === "short" ? "Chỉ điền đáp án cuối cùng." : (q.kind === "mcq" ? "Chọn một phương án đúng." : ""));
+          (q.kind === "short" ? "Chỉ điền đáp án cuối cùng." : (q.kind === "mcq" ? "Chọn một phương án đúng." : (gopts.essayHint || "")));
         head = "<div class='q-part-title'><span>Phần " + ROMAN[part++] + ". " + esc(L.PART_TITLES[q.kind] || "") + "</span>" +
           (hint ? "<span class='q-part-hint'>" + hint + "</span>" : "") + "</div>";
       }
@@ -241,21 +256,36 @@
     var paper = L.paperFiles(ass);
     var hasPaper = paper.length > 0;
 
-    var qHtml = groupedQuestionsHtml(ass, function (q, idx, label) {
-      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer", null, label);
-    });
+    var dropHtml = opts.preview ? "<div class='empty-state'>(Học sinh sẽ tải ảnh bài làm tại đây)</div>" :
+      "<label class='file-drop-zone' id='runner-drop'>" +
+        "<input type='file' id='runner-files' accept='" + L.WORK_ACCEPT + "' multiple />" +
+        "<div><strong>Bấm để chụp / chọn ảnh bài làm</strong></div>" +
+        "<div class='runner-hint'>hoặc kéo thả ảnh vào đây • chọn được nhiều ảnh hoặc PDF</div>" +
+      "</label>" +
+      "<div class='work-thumbs' id='runner-thumbs'></div>";
 
-    var uploadHtml = upload ? (
+    // Phần tự luận của đề (làm ra giấy): gộp luôn ô nộp ảnh vào đây, không lặp thêm khung riêng
+    var essayInline = upload && questions.some(function (q) { return q.kind === "essay" && q.written; });
+    var essayDone = false;
+    var qHtml = groupedQuestionsHtml(ass, function (q, idx, label) {
+      if (essayInline && q.kind === "essay" && q.written) {
+        if (essayDone) return "";
+        essayDone = true;
+        var pts = questions.filter(function (x) { return x.kind === "essay" && x.written; })
+          .reduce(function (t, x) { return t + (Number(x.points) || 0); }, 0);
+        return "<div class='q-block runner-upload runner-upload-inline' id='q-block-" + idx + "'>" +
+          (pts ? "<div class='q-head'><span class='q-num'>Ảnh bài làm tự luận</span><span class='q-points'>" + fmtPts(pts) + " điểm</span></div>" : "") +
+          dropHtml +
+        "</div>";
+      }
+      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer", null, label);
+    }, { essayHint: essayInline ? "Làm ra giấy, chụp rõ từng trang rồi nộp ảnh tại đây." : "" });
+
+    var uploadHtml = (upload && !essayInline) ? (
       "<div class='runner-upload'>" +
         "<div class='runner-section-title'>" + (questions.length ? "Nộp ảnh bài làm tự luận" : "Nộp ảnh bài làm") + "</div>" +
         "<p class='runner-hint'>Chụp rõ từng trang bài làm trên giấy (có thể chọn nhiều ảnh hoặc tệp PDF). Ảnh sẽ được tự động nén cho nhẹ.</p>" +
-        (opts.preview ? "<div class='empty-state'>(Học sinh sẽ tải ảnh bài làm tại đây)</div>" :
-          "<label class='file-drop-zone' id='runner-drop'>" +
-            "<input type='file' id='runner-files' accept='" + L.WORK_ACCEPT + "' multiple />" +
-            "<div><strong>Bấm để chụp / chọn ảnh bài làm</strong></div>" +
-            "<div class='runner-hint'>hoặc kéo thả ảnh vào đây</div>" +
-          "</label>" +
-          "<div class='work-thumbs' id='runner-thumbs'></div>") +
+        dropHtml +
       "</div>"
     ) : "";
 
