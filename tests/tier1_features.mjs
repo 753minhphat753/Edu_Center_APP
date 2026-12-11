@@ -1663,5 +1663,41 @@ export const TIER1_TESTS = [
       assertMatch(examBody, /chu vi|diện tích|hình thang|hình thoi|hình bình hành|hình vuông|tam giác đều/i, "Mocktest should cover Chapter IV");
       assertMatch(examBody, /đối xứng/i, "Mocktest should cover Chapter V");
     }
+  },
+  {
+    id: "T1-F9-01",
+    tier: 1,
+    feature: "F9 Answer sheet parts",
+    tag: "NEW",
+    name: "Auto-grade Đúng/Sai (1 mệnh đề & 4 ý, thang Bộ GD) and trả lời ngắn",
+    async run(browser, baseUrl) {
+      await runBrowserTest(browser, baseUrl, async (page) => {
+        const r = await page.evaluate(() => {
+          const L = window.CLP_LEARN;
+          const ass = { questions: [
+            { kind: "mcq", num: 1, answer: "A", points: 0.25 },
+            { kind: "tf", num: 1, statements: 4, answer: "TFFT", points: 1 },
+            { kind: "tf", num: 2, statements: 4, answer: "TFFT", points: 1, tfScoring: "even" },
+            { kind: "tf", num: 3, statements: 1, answer: "F", points: 0.5 },
+            { kind: "short", num: 1, answer: "1/2|0,5", points: 0.5 },
+            { kind: "short", num: 2, answer: "-2,5", points: 0.5 }
+          ] };
+          const g = L.gradeAuto(ass, { 0: "A", 1: "TFTT", 2: "TFTT", 3: "S", 4: "0.5", 5: "-2.50" });
+          return {
+            pts: g.details.map((d) => d.points),
+            auto: g.autoPoints,
+            max: g.autoMax,
+            labels: ass.questions.map((q, i) => L.questionLabel(ass, i)),
+            answered: [L.isAnswered(ass.questions[1], "TF_T"), L.isAnswered(ass.questions[1], "TFTT")],
+            ladder: [0, 1, 2, 3, 4].map((k) => L.gradeTf({ statements: 4, answer: "TTTT", points: 1 }, "T".repeat(k) + "F".repeat(4 - k)).points)
+          };
+        });
+        assert(JSON.stringify(r.ladder) === JSON.stringify([0, 0.1, 0.25, 0.5, 1]), "BGD ladder wrong: " + r.ladder);
+        assert(JSON.stringify(r.pts) === JSON.stringify([0.25, 0.5, 0.75, 0.5, 0.5, 0.5]), "Points wrong: " + r.pts);
+        assert(r.auto === 3 && r.max === 3.75, "Totals wrong: " + r.auto + "/" + r.max);
+        assert(r.labels[1] === "Câu 1 (Đ/S)" && r.labels[4] === "Câu 1 (TLN)" && r.labels[0] === "Câu 1", "Labels wrong: " + r.labels);
+        assert(r.answered[0] === false && r.answered[1] === true, "isAnswered wrong");
+      });
+    }
   }
 ];

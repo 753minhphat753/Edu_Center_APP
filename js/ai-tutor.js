@@ -100,25 +100,38 @@
     var qs = ass.questions || [];
     var sheet = [], key = [], legacy = [];
     var mcqLabels = [];
+    var tfLabels = [], shortLabels = [];
     qs.forEach(function (q, i) {
       var label = L.questionLabel ? L.questionLabel(ass, i) : "Câu " + (i + 1);
       if (q.kind === "mcq") {
         mcqLabels.push(label);
         if (q.answer) key.push(label + ": " + q.answer);
         if (q.text) legacy.push(label + ": " + q.text + (q.options && q.options.length ? " | Phương án: " + q.options.join(" / ") : ""));
+      } else if (q.kind === "tf" && q.num) {
+        tfLabels.push(label);
+        var n = L.tfCount ? L.tfCount(q) : 4;
+        var ans = L.tfNormalize ? L.tfNormalize(q.answer, n) : String(q.answer || "");
+        if (ans) key.push(label + " (Đúng/Sai): " + ans.split("").map(function (c, j) {
+          return (n > 1 ? (L.TF_LETTERS || [])[j] + ") " : "") + (c === "T" ? "Đúng" : (c === "F" ? "Sai" : "?"));
+        }).join(", "));
+      } else if (q.kind === "short" && q.num && !q.text) {
+        shortLabels.push(label);
+        if (q.answer) key.push(label + " (trả lời ngắn): " + q.answer);
       } else if (!q.written) {
         legacy.push(label + " (" + q.kind + "): " + (q.text || ""));
         if (q.answer || q.solution) key.push(label + ": " + (q.answer || "") + (q.solution ? " — " + q.solution : ""));
       }
     });
     if (mcqLabels.length) sheet.push("Phiếu trắc nghiệm trên web: " + mcqLabels[0] + (mcqLabels.length > 1 ? " đến " + mcqLabels[mcqLabels.length - 1] : "") + ", mỗi câu chọn A/B/C/D.");
-    if (qs.some(function (q) { return q.written; })) sheet.push("Các câu trả lời ngắn và tự luận: học sinh làm ra giấy rồi chụp ảnh nộp.");
+    if (tfLabels.length) sheet.push("Phần Đúng/Sai trên web: " + tfLabels.join(", ") + ", học sinh chọn Đúng hoặc Sai cho từng ý.");
+    if (shortLabels.length) sheet.push("Phần trả lời ngắn trên web: " + shortLabels.join(", ") + ", học sinh chỉ điền đáp án cuối cùng.");
+    if (qs.some(function (q) { return q.written; })) sheet.push("Phần tự luận: học sinh làm ra giấy rồi chụp ảnh nộp.");
     if (legacy.length) sheet.push(legacy.join("\n"));
     return {
       title: ass.title || "",
       description: ass.description || "",
       questions: sheet.join("\n"),
-      teacherKey: key.length ? "Đáp án trắc nghiệm giáo viên chọn trên web:\n" + key.join("\n") : "",
+      teacherKey: key.length ? "Đáp án giáo viên nhập trên web:\n" + key.join("\n") : "",
       solutionText: ass.solutionText || ""
     };
   }

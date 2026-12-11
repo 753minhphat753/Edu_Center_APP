@@ -100,6 +100,39 @@
   /* --------------------------------------------------------------------------
      KHỐI CÂU HỎI (dùng cho làm bài & xem lại)
      -------------------------------------------------------------------------- */
+  function fmtPts(x) {
+    return String(Math.round((Number(x) || 0) * 1000) / 1000).replace(".", ",");
+  }
+
+  // Câu Đúng/Sai: 1 mệnh đề (2 nút Đúng / Sai) hoặc nhiều ý a), b), c), d)
+  function tfBodyHtml(q, idx, value, mode, showKey) {
+    var n = L.tfCount(q);
+    var v = L.tfNormalize(value, n);
+    var key = L.tfNormalize(q.answer, n);
+    var rows = "";
+    for (var j = 0; j < n; j++) {
+      var btns = ["T", "F"].map(function (val) {
+        var selected = v.charAt(j) === val;
+        var cls = "q-tf-btn " + (val === "T" ? "is-true" : "is-false") + (selected ? " selected" : "");
+        if (showKey && key.charAt(j) === val) cls += " is-key";
+        if (mode !== "answer" && showKey && selected && key.charAt(j) !== val) cls += " is-wrong";
+        return "<button type='button' class='" + cls + "' data-q='" + idx + "' data-tf-j='" + j + "' data-tf-v='" + val + "'" + (mode !== "answer" ? " disabled" : "") + ">" + L.tfLabel(val) + "</button>";
+      }).join("");
+      rows += "<div class='q-tf-row'>" + (n > 1 ? "<span class='q-tf-letter'>" + L.TF_LETTERS[j] + ")</span>" : "") + btns + "</div>";
+    }
+    return "<div class='q-tf" + (n > 1 ? " q-tf-multi" : "") + "'>" + rows + "</div>";
+  }
+
+  function resultBadges(q, detail) {
+    if (!detail) return "";
+    if (detail.correct === true) return "<span class='badge badge-success'>Đúng</span>";
+    if (detail.correct !== false) return "";
+    if (q.kind === "tf" && detail.n > 1 && detail.right > 0) {
+      return "<span class='badge badge-warning'>Đúng " + detail.right + "/" + detail.n + " ý · " + fmtPts(detail.points) + " đ</span>";
+    }
+    return "<span class='badge badge-danger'>Sai</span>";
+  }
+
   function questionBlockHtml(q, idx, value, mode, detail, label) {
     // mode: "answer" (đang làm) | "review" (xem lại có/không có đáp án) | "key" (GV xem đáp án)
     var showKey = mode === "key" || (mode === "review" && detail && detail.showKey);
@@ -107,9 +140,8 @@
       "<div class='q-head'>" +
         "<span class='q-num'>" + esc(label || ("Câu " + (idx + 1))) + "</span>" +
         (q.written ? "" : "<span class='badge badge-gray'>" + L.KIND_LABELS[q.kind] + "</span>") +
-        "<span class='q-points'>" + (Number(q.points) || 0) + " điểm</span>" +
-        (detail && detail.correct === true ? "<span class='badge badge-success'>Đúng</span>" : "") +
-        (detail && detail.correct === false ? "<span class='badge badge-danger'>Sai</span>" : "") +
+        "<span class='q-points'>" + fmtPts(q.points) + " điểm</span>" +
+        resultBadges(q, detail) +
       "</div>";
     var text = q.text ? "<div class='q-text'>" + L.formatMathText(q.text) + "</div>" : "";
     var bodyHtml = "";
@@ -132,17 +164,19 @@
         );
       }
       bodyHtml = "<div class='q-opts" + (hasOptText ? " q-opts-full" : "") + "'>" + opts.join("") + "</div>";
+    } else if (q.kind === "tf") {
+      bodyHtml = tfBodyHtml(q, idx, value, mode, showKey);
     } else if (q.kind === "short") {
       if (mode === "answer") {
-        bodyHtml = "<input type='text' class='form-control q-short' data-q-short='" + idx + "' value='" + esc(value || "") + "' placeholder='Nhập kết quả...' autocomplete='off' />";
+        bodyHtml = "<input type='text' class='form-control q-short' data-q-short='" + idx + "' value='" + esc(value || "") + "' placeholder='Đáp án cuối cùng' autocomplete='off' inputmode='decimal' />";
       } else {
-        bodyHtml = "<div class='q-given'>Trả lời: <strong>" + (value ? esc(value) : "<em>(bỏ trống)</em>") + "</strong></div>";
+        bodyHtml = "<div class='q-given" + (detail && detail.correct === false ? " is-wrong" : "") + "'>Trả lời: <strong>" + (value ? esc(value) : "<em>(bỏ trống)</em>") + "</strong></div>";
       }
       if (showKey) {
         bodyHtml += "<div class='q-key'>Đáp án: <strong>" + esc(String(q.answer || "").split("|").join("  hoặc  ")) + "</strong></div>";
       }
     } else {
-      bodyHtml = "<div class='q-essay-note'>" + (q.written ? "Các câu trả lời ngắn và tự luận trong đề: làm" : "Làm") + " bài ra giấy, chụp ảnh và đính kèm ở phần <strong>Nộp ảnh bài làm</strong>.</div>";
+      bodyHtml = "<div class='q-essay-note'>" + (q.written ? "Phần tự luận: làm" : "Làm") + " bài ra giấy, chụp ảnh và đính kèm ở phần <strong>Nộp ảnh bài làm</strong>.</div>";
       if (detail && typeof detail.essayPoints === "number") {
         bodyHtml += "<div class='q-key'>Giáo viên chấm: <strong>" + detail.essayPoints + " / " + (Number(q.points) || 0) + " điểm</strong></div>";
       }
@@ -155,12 +189,37 @@
       bodyHtml += "<div class='q-solution'><strong>Lời giải:</strong> " + L.formatMathText(q.solution) + "</div>";
     }
 
-    if (q.kind === "mcq" && !q.text && !(q.options || []).some(function (o) { return o && String(o).trim(); })) {
-      var badges = (detail && detail.correct === true ? "<span class='badge badge-success'>Đúng</span>" : "") +
-        (detail && detail.correct === false ? "<span class='badge badge-danger'>Sai</span>" : "");
-      return "<div class='q-block q-compact' id='q-block-" + idx + "'><span class='q-num'>" + esc(label || ("Câu " + (idx + 1))) + "</span>" + bodyHtml + badges + "</div>";
+    // Phiếu trả lời theo file đề (không có nội dung câu): hiển thị gọn
+    var compact = !q.text && (q.kind === "tf" || q.kind === "short" ||
+      (q.kind === "mcq" && !(q.options || []).some(function (o) { return o && String(o).trim(); })));
+    if (compact) {
+      var wide = q.kind === "tf" && L.tfCount(q) > 1;
+      return "<div class='q-block q-compact q-compact-" + q.kind + (wide ? " q-compact-tall" : "") + "' id='q-block-" + idx + "'>" +
+        "<span class='q-num'>" + esc(label || ("Câu " + (idx + 1))) + "</span>" + bodyHtml + resultBadges(q, detail) + "</div>";
     }
     return "<div class='q-block' id='q-block-" + idx + "'>" + head + text + bodyHtml + "</div>";
+  }
+
+  // Danh sách câu, chia theo phần (I. Trắc nghiệm, II. Đúng/Sai, III. Trả lời ngắn, Tự luận) khi đề có nhiều phần
+  var ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+  function groupedQuestionsHtml(ass, render) {
+    var qs = ass.questions || [];
+    var groups = [];
+    qs.forEach(function (q) { if (groups.indexOf(q.kind) === -1) groups.push(q.kind); });
+    var multi = groups.length > 1;
+    var last = null;
+    var part = 0;
+    return qs.map(function (q, idx) {
+      var head = "";
+      if (multi && q.kind !== last) {
+        last = q.kind;
+        var hint = q.kind === "tf" ? "Chọn Đúng hoặc Sai cho " + (qs.some(function (x) { return x.kind === "tf" && L.tfCount(x) > 1; }) ? "từng ý." : "mỗi câu.") :
+          (q.kind === "short" ? "Chỉ điền đáp án cuối cùng." : (q.kind === "mcq" ? "Chọn một phương án đúng." : ""));
+        head = "<div class='q-part-title'><span>Phần " + ROMAN[part++] + ". " + esc(L.PART_TITLES[q.kind] || "") + "</span>" +
+          (hint ? "<span class='q-part-hint'>" + hint + "</span>" : "") + "</div>";
+      }
+      return head + render(q, idx, L.questionLabel(ass, idx, multi));
+    }).join("");
   }
 
   /* --------------------------------------------------------------------------
@@ -179,9 +238,9 @@
     var paper = L.paperFiles(ass);
     var hasPaper = paper.length > 0;
 
-    var qHtml = questions.map(function (q, idx) {
-      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer", null, L.questionLabel(ass, idx));
-    }).join("");
+    var qHtml = groupedQuestionsHtml(ass, function (q, idx, label) {
+      return questionBlockHtml(q, idx, "", opts.preview ? "key" : "answer", null, label);
+    });
 
     var uploadHtml = upload ? (
       "<div class='runner-upload'>" +
@@ -234,8 +293,7 @@
     function updateProgress() {
       var autoQs = questions.filter(function (q) { return q.kind !== "essay"; });
       var done = autoQs.filter(function (q) {
-        var i = questions.indexOf(q);
-        return answers[i] !== undefined && String(answers[i]).trim() !== "";
+        return L.isAnswered(q, answers[questions.indexOf(q)]);
       }).length;
       var txt = autoQs.length ? "Đã trả lời " + done + "/" + autoQs.length + " câu" : "";
       if (upload) txt += (txt ? " • " : "") + pendingFiles.length + " ảnh bài làm";
@@ -249,6 +307,22 @@
         answers[qi] = answers[qi] === letter ? "" : letter;
         body.querySelectorAll(".q-opt[data-q='" + qi + "']").forEach(function (b) {
           b.classList.toggle("selected", b.getAttribute("data-opt") === answers[qi]);
+        });
+        dirty = true;
+        updateProgress();
+      });
+    });
+    body.querySelectorAll(".q-tf-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var qi = btn.getAttribute("data-q");
+        var n = L.tfCount(questions[qi]);
+        var j = Number(btn.getAttribute("data-tf-j"));
+        var val = btn.getAttribute("data-tf-v");
+        var cur = L.tfNormalize(answers[qi], n);
+        var next = cur.slice(0, j) + (cur.charAt(j) === val ? "_" : val) + cur.slice(j + 1);
+        answers[qi] = /^_+$/.test(next) ? "" : next;
+        body.querySelectorAll(".q-tf-btn[data-q='" + qi + "'][data-tf-j='" + j + "']").forEach(function (b) {
+          b.classList.toggle("selected", next.charAt(j) === b.getAttribute("data-tf-v"));
         });
         dirty = true;
         updateProgress();
@@ -318,9 +392,9 @@
     body.querySelector("#runner-submit").addEventListener("click", function () {
       var btn = this;
       var autoQs = questions.map(function (q, i) { return { q: q, i: i }; }).filter(function (x) { return x.q.kind !== "essay"; });
-      var blank = autoQs.filter(function (x) { return !answers[x.i] || !String(answers[x.i]).trim(); }).length;
+      var blank = autoQs.filter(function (x) { return !L.isAnswered(x.q, answers[x.i]); }).length;
       var warn = [];
-      if (blank) warn.push("Còn " + blank + " câu chưa trả lời.");
+      if (blank) warn.push("Còn " + blank + " câu chưa trả lời (hoặc chưa chọn đủ Đúng/Sai cho các ý).");
       if (!questions.length && !pendingFiles.length) {
         CLP.showToast("Em hãy chụp hoặc chọn ảnh bài làm trước khi nộp.");
         return;
@@ -397,9 +471,9 @@
   function reviewQuestionsHtml(ass, sub, showKey) {
     var graded = L.gradeAuto(ass, sub.answers || {});
     var essayIdx = 0;
-    return (ass.questions || []).map(function (q, idx) {
+    return groupedQuestionsHtml(ass, function (q, idx, label) {
       var d = graded.details[idx];
-      var detail = { correct: q.kind === "essay" ? null : d.correct, showKey: showKey };
+      var detail = { correct: q.kind === "essay" ? null : d.correct, showKey: showKey, right: d.right, n: d.n, points: d.points };
       if (q.kind === "essay") {
         var pts = sub.essayPoints ? sub.essayPoints[idx] : undefined;
         if (sub.status === "graded" && typeof pts === "number") detail.essayPoints = pts;
@@ -407,8 +481,8 @@
       }
       // Ẩn đúng/sai khi không được phép xem đáp án
       if (!showKey && q.kind !== "essay") detail.correct = null;
-      return questionBlockHtml(q, idx, (sub.answers || {})[idx], "review", detail, L.questionLabel(ass, idx));
-    }).join("");
+      return questionBlockHtml(q, idx, (sub.answers || {})[idx], "review", detail, label);
+    });
   }
 
   function workFilesHtml(files, title) {
@@ -453,7 +527,7 @@
     var st = L.submissionStatus(sub);
     var manual = L.needsUpload(ass);
     var scoreTxt = typeof sub.score === "number" ? "<span class='score-big'>" + sub.score + "</span><span class='score-max'>/10</span>" : "<span class='score-pending'>Chờ chấm</span>";
-    var autoTxt = sub.totalCount ? "Đúng " + sub.correctCount + "/" + sub.totalCount + " câu trắc nghiệm & trả lời ngắn" : "";
+    var autoTxt = sub.totalCount ? "Phần chấm tự động: " + fmtPts(sub.autoPoints) + "/" + fmtPts(sub.autoMax) + " điểm (đúng hoàn toàn " + sub.correctCount + "/" + sub.totalCount + " câu)" : "";
     return "<div class='score-card'>" +
       "<div class='score-main'>" + scoreTxt + "</div>" +
       "<div class='score-meta'>" +

@@ -11,9 +11,21 @@
 
   var KIND_LABELS = {
     mcq: "Trắc nghiệm",
+    tf: "Đúng/Sai",
     short: "Trả lời ngắn",
     essay: "Tự luận"
   };
+
+  // Tiêu đề từng phần của phiếu trả lời (theo cấu trúc đề mới của Bộ GD&ĐT)
+  var PART_TITLES = {
+    mcq: "Trắc nghiệm nhiều lựa chọn",
+    tf: "Trắc nghiệm Đúng / Sai",
+    short: "Trả lời ngắn",
+    essay: "Tự luận"
+  };
+  var TF_LETTERS = ["a", "b", "c", "d", "e", "f"];
+  // Thang điểm Đúng/Sai của Bộ GD (câu 4 ý): đúng 1 ý 10%, 2 ý 25%, 3 ý 50%, 4 ý 100%
+  var TF_BGD_LADDER = [0, 0.1, 0.25, 0.5, 1];
 
   // Định dạng tệp được phép đăng (chưa hỗ trợ slide / video / audio trong đợt này)
   var MATERIAL_ACCEPT = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*";
@@ -381,23 +393,84 @@
       .replace(/;/g, ",");
   }
 
+  // Giá trị số của đáp án đã chuẩn hóa: "12", "-2.5", "3/4" -> số; không phải số -> NaN
+  function shortNumber(n) {
+    var m = String(n).match(/^(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
+    if (!m) return NaN;
+    var v = parseFloat(m[1]);
+    if (m[2] !== undefined) {
+      var d = parseFloat(m[2]);
+      if (!d) return NaN;
+      v = v / d;
+    }
+    return v;
+  }
+
   // Đáp án ngắn có thể có nhiều đáp án đúng, ngăn cách bằng dấu |
+  // Số được so theo giá trị: 0,5 = 0.5 = 1/2 ; 2,50 = 2,5
   function checkShortAnswer(given, key) {
     if (given === undefined || given === null || String(given).trim() === "") return false;
     var g = normalizeShort(given);
+    var gn = shortNumber(g);
     return String(key || "").split("|").some(function (k) {
       var nk = normalizeShort(k);
       if (!nk) return false;
       if (g === nk) return true;
-      var gn = parseFloat(g);
-      var kn = parseFloat(nk);
-      return !isNaN(gn) && !isNaN(kn) && /^-?[\d.]+$/.test(g) && /^-?[\d.]+$/.test(nk) && Math.abs(gn - kn) < 1e-9;
+      var kn = shortNumber(nk);
+      return !isNaN(gn) && !isNaN(kn) && Math.abs(gn - kn) < 1e-9;
     });
+  }
+
+  /* ---------- Đúng / Sai ----------
+     q.statements: số ý (1 = một mệnh đề; 4 = ý a, b, c, d)
+     q.answer / bài làm: chuỗi mỗi ký tự một ý: "T" đúng, "F" sai, "_" chưa chọn. VD "TFFT" */
+  function tfCount(q) {
+    return Math.max(1, Math.min(TF_LETTERS.length, Number(q && q.statements) || 4));
+  }
+
+  function tfChar(ch) {
+    var c = stripAccents(String(ch || "")).toUpperCase();
+    if (c === "T" || c === "D") return "T";
+    if (c === "F" || c === "S") return "F";
+    return "_";
+  }
+
+  function tfNormalize(val, n) {
+    var out = "";
+    var src = String(val || "");
+    for (var i = 0; i < n; i++) out += tfChar(src.charAt(i));
+    return out;
+  }
+
+  // Chấm một câu Đúng/Sai: trả về { right: số ý đúng, n, points }
+  function gradeTf(q, given) {
+    var n = tfCount(q);
+    var key = tfNormalize(q.answer, n);
+    var g = tfNormalize(given, n);
+    var right = 0;
+    for (var i = 0; i < n; i++) if (key.charAt(i) !== "_" && key.charAt(i) === g.charAt(i)) right++;
+    var pts = Number(q.points) || 0;
+    var ratio;
+    if (n === 1) ratio = right;
+    else if (n === 4 && q.tfScoring !== "even") ratio = TF_BGD_LADDER[right];
+    else ratio = right / n;
+    return { right: right, n: n, points: Math.round(pts * ratio * 1000) / 1000 };
+  }
+
+  function tfLabel(v) {
+    return v === "T" ? "Đúng" : (v === "F" ? "Sai" : "—");
+  }
+
+  // Câu đã được trả lời đủ chưa (dùng cho đếm tiến độ, cảnh báo bỏ trống)
+  function isAnswered(q, val) {
+    if (val === undefined || val === null) return false;
+    if (q.kind === "tf") return tfNormalize(val, tfCount(q)).indexOf("_") === -1;
+    return String(val).trim() !== "";
   }
 
   function questionStats(ass) {
     var qs = ass.questions || [];
-    var stats = { mcq: 0, short: 0, essay: 0, total: qs.length, maxPoints: 0, essayPoints: 0 };
+    var stats = { mcq: 0, tf: 0, short: 0, essay: 0, total: qs.length, maxPoints: 0, essayPoints: 0 };
     qs.forEach(function (q) {
       stats[q.kind] = (stats[q.kind] || 0) + 1;
       stats.maxPoints += Number(q.points) || 0;
@@ -407,11 +480,17 @@
   }
 
   // Nhãn hiển thị của câu: trắc nghiệm đánh số theo đề (bắt đầu từ ass.mcqStart), phần viết tay riêng
-  function questionLabel(ass, idx) {
+  // plain = true: bỏ hậu tố phần (dùng khi đã có tiêu đề "Phần II...", "Phần III..." phía trên)
+  function questionLabel(ass, idx, plain) {
     var qs = (ass && ass.questions) || [];
     var q = qs[idx];
     if (!q) return "Câu " + (idx + 1);
-    if (q.written) return "Phần viết tay";
+    if (q.written) return "Phần tự luận";
+    if (q.num) {
+      var mixed = qs.some(function (x) { return x.num && x.kind !== q.kind; });
+      var suffix = !plain && mixed ? (q.kind === "tf" ? " (Đ/S)" : (q.kind === "short" ? " (TLN)" : "")) : "";
+      return "Câu " + q.num + suffix;
+    }
     if (q.kind === "mcq" && ass.mcqStart) {
       var k = 0;
       for (var i = 0; i < idx; i++) if (qs[i].kind === "mcq") k++;
@@ -425,8 +504,9 @@
     var parts = [];
     var written = (ass.questions || []).some(function (q) { return q.written; });
     if (st.mcq) parts.push(st.mcq + " trắc nghiệm");
+    if (st.tf) parts.push(st.tf + " đúng/sai");
     if (st.short) parts.push(st.short + " trả lời ngắn");
-    if (written) { st.essay--; parts.push("phần viết tay"); }
+    if (written) { st.essay--; parts.push("phần tự luận"); }
     if (st.essay) parts.push(st.essay + " tự luận");
     return parts.join(" • ") || "Làm theo file đề";
   }
@@ -447,14 +527,22 @@
       } else if (q.kind === "short") {
         autoMax += pts;
         d.correct = checkShortAnswer(given, q.answer);
+      } else if (q.kind === "tf") {
+        autoMax += pts;
+        var t = gradeTf(q, given);
+        d.right = t.right;
+        d.n = t.n;
+        d.correct = t.right === t.n;
+        d.points = t.points;
+        autoPoints += t.points;
       }
-      if (d.correct) {
+      if (d.correct && q.kind !== "tf") {
         d.points = pts;
         autoPoints += pts;
       }
       details.push(d);
     });
-    return { details: details, autoPoints: autoPoints, autoMax: autoMax };
+    return { details: details, autoPoints: roundScore(autoPoints), autoMax: roundScore(autoMax) };
   }
 
   function roundScore(x) {
@@ -550,6 +638,8 @@
   window.CLP_LEARN = {
     LETTERS: LETTERS,
     KIND_LABELS: KIND_LABELS,
+    PART_TITLES: PART_TITLES,
+    TF_LETTERS: TF_LETTERS,
     MATERIAL_ACCEPT: MATERIAL_ACCEPT,
     WORK_ACCEPT: WORK_ACCEPT,
     TEMPLATE_TEXT: TEMPLATE_TEXT,
@@ -567,6 +657,12 @@
     parseAnswerKey: parseAnswerKey,
     normalizeShort: normalizeShort,
     checkShortAnswer: checkShortAnswer,
+    tfCount: tfCount,
+    tfChar: tfChar,
+    tfNormalize: tfNormalize,
+    tfLabel: tfLabel,
+    gradeTf: gradeTf,
+    isAnswered: isAnswered,
     questionStats: questionStats,
     compositionLabel: compositionLabel,
     questionLabel: questionLabel,
