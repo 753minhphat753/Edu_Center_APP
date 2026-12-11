@@ -19,6 +19,17 @@
     }
     if (!Array.isArray(merged.accounts) || !merged.accounts.length) {
       merged.accounts = defaultData.accounts.slice();
+    } else {
+      // Bổ sung tài khoản mặc định mới (vd. hocsinh1..5) cho trình duyệt đã lưu dữ liệu cũ
+      defaultData.accounts.forEach(function (a) {
+        var exists = merged.accounts.some(function (x) { return x.username.toLowerCase() === a.username.toLowerCase(); });
+        if (!exists) merged.accounts.push(Object.assign({}, a));
+      });
+    }
+    if (Array.isArray(merged.students)) {
+      defaultData.students.forEach(function (s) {
+        if (!merged.students.some(function (x) { return x.id === s.id; })) merged.students.push(Object.assign({}, s));
+      });
     }
     ["materials", "assignments", "studentSubmissions", "teacherNotes", "parentFeedbacks", "announcements", "students", "parents", "classes", "teachers"].forEach(function (k) {
       if (!Array.isArray(merged[k])) merged[k] = (defaultData[k] || []).slice();

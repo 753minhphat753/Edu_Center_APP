@@ -3,7 +3,7 @@
    ----------------------------------------------------------------------------
    - Đã xóa toàn bộ dữ liệu mẫu (học liệu, bài tập, bài nộp, nhận xét...).
    - Chỉ giữ cấu hình nền: trung tâm, cơ sở, giáo viên, 2 lớp Toán 6
-     và 3 tài khoản demo (Quản lý / Giáo viên / Học sinh).
+     và các tài khoản demo (Quản lý / Giáo viên / 6 Học sinh).
    - Muốn đổi mật khẩu demo: sửa mục "accounts" bên dưới.
    ============================================================================ */
 
@@ -56,7 +56,12 @@
     accounts: [
       { username: "quanly", password: "trungnam123", role: "admin", refId: "CN_01", displayName: "Ban Quản lý Trung Nam" },
       { username: "giaovien", password: "trungnam123", role: "teacher", refId: "GV01", displayName: "Thầy Đặng Minh Phát" },
-      { username: "hocsinh", password: "trungnam123", role: "student", refId: "HS01", displayName: "Học sinh Demo" }
+      { username: "hocsinh", password: "trungnam123", role: "student", refId: "HS01", displayName: "Học sinh Demo" },
+      { username: "hocsinh1", password: "trungnam123", role: "student", refId: "HS02", displayName: "Học sinh 1" },
+      { username: "hocsinh2", password: "trungnam123", role: "student", refId: "HS03", displayName: "Học sinh 2" },
+      { username: "hocsinh3", password: "trungnam123", role: "student", refId: "HS04", displayName: "Học sinh 3" },
+      { username: "hocsinh4", password: "trungnam123", role: "student", refId: "HS05", displayName: "Học sinh 4" },
+      { username: "hocsinh5", password: "trungnam123", role: "student", refId: "HS06", displayName: "Học sinh 5" }
     ],
 
     demoUsers: {
@@ -105,9 +110,14 @@
       }
     ],
 
-    // 6. HỌC SINH (1 học sinh gắn với tài khoản demo "hocsinh")
+    // 6. HỌC SINH (mỗi học sinh gắn với 1 tài khoản "hocsinh…" ở mục accounts)
     students: [
-      { id: "HS01", name: "Học sinh Demo", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 }
+      { id: "HS01", name: "Học sinh Demo", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS02", name: "Học sinh 1", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS03", name: "Học sinh 2", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS04", name: "Học sinh 3", classId: "LOP_TOAN_6A", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS05", name: "Học sinh 4", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 },
+      { id: "HS06", name: "Học sinh 5", classId: "LOP_TOAN_6B", school: "", phone: "", completionRate: 0, avgScore: 0 }
     ],
 
     parents: [],
